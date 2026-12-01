@@ -15,14 +15,14 @@ struct ContentView: View {
     private let gridColumns = Array(repeating: GridItem(.flexible(), spacing: 10), count: 4)
     private let colorColumns = Array(repeating: GridItem(.flexible(), spacing: 9), count: 6)
 
-    /// Smooth binding without discrete tick marks on the macOS slider.
+    /// Smooth 1pt-precision binding without discrete tick marks on the macOS slider.
     private var smoothSizeBinding: Binding<Double> {
         Binding(
             get: { manager.cursorSize },
             set: { newVal in
-                let snapped = (newVal / 2.0).rounded() * 2.0
-                if abs(snapped - manager.cursorSize) >= 2.0 {
-                    manager.cursorSize = snapped
+                let rounded = newVal.rounded()
+                if rounded != manager.cursorSize {
+                    manager.cursorSize = rounded
                 }
             }
         )
@@ -274,7 +274,9 @@ struct ContentView: View {
                         .foregroundStyle(.secondary)
                 }
 
-                Slider(value: smoothSizeBinding, in: 32...80)
+                Slider(value: smoothSizeBinding, in: 32...80, onEditingChanged: { editing in
+                    manager.setSliderDragging(editing)
+                })
                     .controlSize(.small)
             }
         }

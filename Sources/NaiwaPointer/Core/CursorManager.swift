@@ -21,7 +21,12 @@ final class CursorManager: ObservableObject {
         didSet {
             UserDefaults.standard.set(cursorSize, forKey: Keys.cursorSize)
             if isNaiwaEnabled {
-                scheduleDebouncedApplyAll()
+                if isSliderDragging {
+                    scheduleLiveArrowResize()
+                } else {
+                    applyLiveArrowNow()
+                    scheduleFullApplyAll(delayMs: 60)
+                }
             }
         }
     }
@@ -36,11 +41,9 @@ final class CursorManager: ObservableObject {
         didSet {
             UserDefaults.standard.set(colorPreset.rawValue, forKey: Keys.colorPreset)
             if isNaiwaEnabled {
-                // Only re-apply slots that actually follow the global color (skip slots with individual overrides)
-                for slot in CursorSlotID.allCases where enabledSlots.contains(slot) && slotColorOverrides[slot] == nil {
-                    apply(slot: slot)
-                }
-                NSCursor.arrow.set()
+                applyLiveArrowNow()
+                let affected = CursorSlotID.allCases.filter { enabledSlots.contains($0) && slotColorOverrides[$0] == nil }
+                applySlotsAsync(affected)
             }
         }
     }
@@ -60,7 +63,11 @@ final class CursorManager: ObservableObject {
         }
     }
 
-    private var debounceTask: Task<Void, Never>?
+    private var isSliderDragging = false
+    private var lastLiveResizeTime: CFAbsoluteTime = 0
+    private var liveResizeTask: Task<Void, Never>?
+    private var fullApplyTask: Task<Void, Never>?
+    private var applyGeneration: Int = 0
 
     private enum Keys {
         static let isEnabled = "naiwa.isEnabled"
@@ -244,28 +251,211 @@ final class CursorManager: ObservableObject {
         isNaiwaEnabled.toggle()
     }
 
-    private func scheduleDebouncedApplyAll() {
-        debounceTask?.cancel()
-        debounceTask = Task { [weak self] in
-            try? await Task.sleep(for: .milliseconds(80))
+    func setSliderDragging(_ dragging: Bool) {
+        isSliderDragging = dragging
+        guard isNaiwaEnabled else { return }
+        if dragging {
+            // Cancel any in-flight full batch render while user is actively scrubbing
+            fullApplyTask?.cancel()
+            applyGeneration += 1
+            applyLiveArrowNow()
+        } else {
+            liveResizeTask?.cancel()
+            applyLiveArrowNow()
+            applySlotsAsync(CursorSlotID.allCases.filter { enabledSlots.contains($0) })
+        }
+    }
+
+    /// Ultra-fast (~1ms) live update of ONLY the active Arrow cursor while dragging the slider,
+    /// forcing WindowServer to repaint the visible cursor immediately with zero UI stutter.
+    private func applyLiveArrowNow() {
+        guard isNaiwaEnabled, enabledSlots.contains(.arrow), CGSCursorBridge.shared.isAvailable else { return }
+        guard let img = image(for: .arrow),
+              let cgSource = img.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return }
+
+        let scaled = CGFloat(cursorSize) * CursorSlotID.arrow.sizeMultiplier
+        let size = CGSize(width: scaled.rounded(), height: scaled.rounded())
+        guard let rendered = CGSCursorBridge.renderHiDPICGImages(from: cgSource, pointSize: size, scales: [1, 2]) else {
+            return
+        }
+        CGSCursorBridge.shared.registerPrepared(
+            cursorNames: CursorSlotID.arrow.systemCursorNames,
+            images: rendered,
+            pointSize: size,
+            normalizedHotSpot: CursorSlotID.arrow.normalizedHotSpot,
+            instantly: false
+        )
+        // Force WindowServer to repaint the active Arrow cursor immediately
+        CGSCursorBridge.shared.setActiveRegisteredCursor(named: "com.apple.coregraphics.Arrow")
+        lastLiveResizeTime = CFAbsoluteTimeGetCurrent()
+    }
+
+    private func scheduleLiveArrowResize() {
+        let now = CFAbsoluteTimeGetCurrent()
+        let elapsed = now - lastLiveResizeTime
+        let minInterval: CFTimeInterval = 0.028 // ~36 fps live cursor scaling
+
+        if elapsed >= minInterval {
+            liveResizeTask?.cancel()
+            applyLiveArrowNow()
+        } else {
+            liveResizeTask?.cancel()
+            let waitMs = max(5, Int(((minInterval - elapsed) * 1000).rounded()))
+            liveResizeTask = Task { [weak self] in
+                try? await Task.sleep(for: .milliseconds(waitMs))
+                guard !Task.isCancelled, let self, self.isNaiwaEnabled else { return }
+                self.applyLiveArrowNow()
+            }
+        }
+    }
+
+    private func scheduleFullApplyAll(delayMs: Int) {
+        fullApplyTask?.cancel()
+        fullApplyTask = Task { [weak self] in
+            if delayMs > 0 {
+                try? await Task.sleep(for: .milliseconds(delayMs))
+            }
             guard !Task.isCancelled, let self, self.isNaiwaEnabled else { return }
-            self.applyAllEnabledCursors()
+            self.applySlotsAsync(CursorSlotID.allCases.filter { self.enabledSlots.contains($0) })
+        }
+    }
+
+    private enum SlotRenderInput: Sendable {
+        case staticCursor(names: [String], cgImage: CGImage, pointSize: CGSize, hotSpot: CGPoint)
+        case animatedWait(names: [String], back: CGImage, wheel: CGImage, hands: CGImage, wheelRect: CGRect, pointSize: CGSize, hotSpot: CGPoint)
+    }
+
+    private struct SlotRenderOutput: Sendable {
+        let names: [String]
+        let images: [CGImage]
+        let pointSize: CGSize
+        let hotSpot: CGPoint
+        let frameCount: Int
+        let frameDuration: Double
+    }
+
+    private func buildRenderInputs(for slots: [CursorSlotID]) -> [SlotRenderInput] {
+        var inputs: [SlotRenderInput] = []
+        inputs.reserveCapacity(slots.count)
+
+        for slot in slots {
+            let scaled = CGFloat(cursorSize) * slot.sizeMultiplier
+            let size = CGSize(width: scaled.rounded(), height: scaled.rounded())
+
+            if slot == .wait,
+               let back = CursorSlotID.loadBundledImage(named: "naiwa_wait_back"),
+               let wheel = CursorSlotID.loadBundledImage(named: "naiwa_wait_wheel"),
+               let hands = CursorSlotID.loadBundledImage(named: "naiwa_wait_hands") {
+                let preset = effectiveColor(for: slot)
+                let rBack = NaiwaColorizer.shared.recolor(image: back, cacheKey: "wait_back", preset: preset)
+                let rHands = NaiwaColorizer.shared.recolor(image: hands, cacheKey: "wait_hands", preset: preset)
+                if let backCG = rBack.cgImage(forProposedRect: nil, context: nil, hints: nil),
+                   let wheelCG = wheel.cgImage(forProposedRect: nil, context: nil, hints: nil),
+                   let handsCG = rHands.cgImage(forProposedRect: nil, context: nil, hints: nil) {
+                    let wheelRect = CGRect(x: 0.2734, y: 0.2471, width: 0.4336, height: 0.4336)
+                    inputs.append(.animatedWait(
+                        names: slot.systemCursorNames,
+                        back: backCG,
+                        wheel: wheelCG,
+                        hands: handsCG,
+                        wheelRect: wheelRect,
+                        pointSize: size,
+                        hotSpot: slot.normalizedHotSpot
+                    ))
+                    continue
+                }
+            }
+
+            if let img = image(for: slot),
+               let cg = img.cgImage(forProposedRect: nil, context: nil, hints: nil) {
+                inputs.append(.staticCursor(
+                    names: slot.systemCursorNames,
+                    cgImage: cg,
+                    pointSize: size,
+                    hotSpot: slot.normalizedHotSpot
+                ))
+            }
+        }
+        return inputs
+    }
+
+    /// Render all requested slots off the main thread so the UI never stutters, then register cleanly on MainActor.
+    private func applySlotsAsync(_ slots: [CursorSlotID]) {
+        guard CGSCursorBridge.shared.isAvailable, !slots.isEmpty else { return }
+
+        fullApplyTask?.cancel()
+        applyGeneration += 1
+        let gen = applyGeneration
+        let inputs = buildRenderInputs(for: slots)
+
+        fullApplyTask = Task { [weak self] in
+            let outputs: [SlotRenderOutput] = await Task.detached(priority: .userInitiated) {
+                var results: [SlotRenderOutput] = []
+                results.reserveCapacity(inputs.count)
+                for input in inputs {
+                    if Task.isCancelled { return [] }
+                    switch input {
+                    case let .staticCursor(names, cgImage, pointSize, hotSpot):
+                        if let imgs = CGSCursorBridge.renderHiDPICGImages(from: cgImage, pointSize: pointSize, scales: [1, 2, 3, 4]) {
+                            results.append(SlotRenderOutput(
+                                names: names,
+                                images: imgs,
+                                pointSize: pointSize,
+                                hotSpot: hotSpot,
+                                frameCount: 1,
+                                frameDuration: 0.0
+                            ))
+                        }
+                    case let .animatedWait(names, back, wheel, hands, wheelRect, pointSize, hotSpot):
+                        if let sheets = CGSCursorBridge.renderAnimatedWheelSpriteSheets(
+                            backCG: back,
+                            wheelCG: wheel,
+                            handsCG: hands,
+                            wheelNormalizedRect: wheelRect,
+                            pointSize: pointSize,
+                            scales: [1, 2, 3],
+                            frameCount: 24
+                        ) {
+                            results.append(SlotRenderOutput(
+                                names: names,
+                                images: sheets,
+                                pointSize: pointSize,
+                                hotSpot: hotSpot,
+                                frameCount: 24,
+                                frameDuration: 1.0 / 24.0
+                            ))
+                        }
+                    }
+                }
+                return results
+            }.value
+
+            guard !Task.isCancelled, let self, self.isNaiwaEnabled, self.applyGeneration == gen else { return }
+
+            for item in outputs {
+                CGSCursorBridge.shared.registerPrepared(
+                    cursorNames: item.names,
+                    images: item.images,
+                    pointSize: item.pointSize,
+                    normalizedHotSpot: item.hotSpot,
+                    frameCount: item.frameCount,
+                    frameDuration: item.frameDuration,
+                    instantly: false
+                )
+            }
+            CGSCursorBridge.shared.setActiveRegisteredCursor(named: "com.apple.coregraphics.Arrow")
         }
     }
 
     func applyAllEnabledCursors() {
         guard CGSCursorBridge.shared.isAvailable else { return }
 
-        for slot in CursorSlotID.allCases {
-            if enabledSlots.contains(slot) {
-                apply(slot: slot)
-            } else {
-                restore(slot: slot)
-            }
+        applyLiveArrowNow()
+        let toApply = CursorSlotID.allCases.filter { enabledSlots.contains($0) }
+        for slot in CursorSlotID.allCases where !enabledSlots.contains(slot) {
+            restore(slot: slot)
         }
-
-        // Nudge active arrow cursor so the change is visible immediately
-        NSCursor.arrow.set()
+        applySlotsAsync(toApply)
     }
 
     @discardableResult
@@ -282,36 +472,41 @@ final class CursorManager: ObservableObject {
             let rBack = NaiwaColorizer.shared.recolor(image: back, cacheKey: "wait_back", preset: preset)
             let rHands = NaiwaColorizer.shared.recolor(image: hands, cacheKey: "wait_hands", preset: preset)
             let wheelRect = CGRect(x: 0.2734, y: 0.2471, width: 0.4336, height: 0.4336)
-            var ok = true
-            for name in slot.systemCursorNames {
-                let res = CGSCursorBridge.shared.registerAnimatedWheel(
-                    cursorName: name,
-                    backImage: rBack,
-                    wheelImage: wheel,
-                    handsImage: rHands,
-                    wheelNormalizedRect: wheelRect,
+            if let backCG = rBack.cgImage(forProposedRect: nil, context: nil, hints: nil),
+               let wheelCG = wheel.cgImage(forProposedRect: nil, context: nil, hints: nil),
+               let handsCG = rHands.cgImage(forProposedRect: nil, context: nil, hints: nil),
+               let sheets = CGSCursorBridge.renderAnimatedWheelSpriteSheets(
+                backCG: backCG,
+                wheelCG: wheelCG,
+                handsCG: handsCG,
+                wheelNormalizedRect: wheelRect,
+                pointSize: size,
+                scales: [1, 2, 3],
+                frameCount: 24
+               ) {
+                return CGSCursorBridge.shared.registerPrepared(
+                    cursorNames: slot.systemCursorNames,
+                    images: sheets,
                     pointSize: size,
                     normalizedHotSpot: slot.normalizedHotSpot,
                     frameCount: 24,
                     frameDuration: 1.0 / 24.0
                 )
-                ok = ok && res
             }
-            return ok
+            return false
         }
 
-        guard let img = image(for: slot) else { return false }
-        var ok = true
-        for name in slot.systemCursorNames {
-            let res = CGSCursorBridge.shared.register(
-                cursorName: name,
-                sourceImage: img,
-                pointSize: size,
-                normalizedHotSpot: slot.normalizedHotSpot
-            )
-            ok = ok && res
+        guard let img = image(for: slot),
+              let cgSource = img.cgImage(forProposedRect: nil, context: nil, hints: nil),
+              let rendered = CGSCursorBridge.renderHiDPICGImages(from: cgSource, pointSize: size, scales: [1, 2, 3, 4]) else {
+            return false
         }
-        return ok
+        return CGSCursorBridge.shared.registerPrepared(
+            cursorNames: slot.systemCursorNames,
+            images: rendered,
+            pointSize: size,
+            normalizedHotSpot: slot.normalizedHotSpot
+        )
     }
 
     private func restore(slot: CursorSlotID) {
@@ -321,7 +516,9 @@ final class CursorManager: ObservableObject {
     }
 
     func restoreAllSystemCursors() {
-        debounceTask?.cancel()
+        liveResizeTask?.cancel()
+        fullApplyTask?.cancel()
+        applyGeneration += 1
         CGSCursorBridge.shared.unregisterAllHIServicesCursors()
         for slot in CursorSlotID.allCases {
             restore(slot: slot)

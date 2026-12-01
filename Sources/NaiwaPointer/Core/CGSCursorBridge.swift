@@ -241,30 +241,19 @@ final class CGSCursorBridge {
         _ = unregisterAllHIServices(mainCID())
     }
 
-    /// Register a HiDPI custom cursor image globally for the given CoreGraphics cursor key.
+    /// Register pre-rendered HiDPI CGImages for one or more CoreGraphics cursor keys.
+    /// Avoids redundantly re-rendering identical bitmaps for cursor slots that share multiple OS keys.
     @discardableResult
-    func register(
-        cursorName: String,
-        sourceImage: NSImage,
+    func registerPrepared(
+        cursorNames: [String],
+        images renderedImages: [CGImage],
         pointSize: CGSize,
-        normalizedHotSpot: CGPoint
+        normalizedHotSpot: CGPoint,
+        frameCount: Int = 1,
+        frameDuration: Double = 0.0,
+        instantly: Bool = false
     ) -> Bool {
-        guard let mainCID, let registerCursor else { return false }
-
-        backupIfNeeded(cursorName: cursorName)
-
-        // Render crisp 1x, 2x, 3x, 4x CGImages (matching macOS native imgs=4) so cursors stay razor-sharp
-        // even under Retina scaling, Accessibility pointer zoom, or "Shake mouse pointer to locate".
-        let scales: [CGFloat] = [1, 2, 3, 4]
-        var renderedImages: [CGImage] = []
-        renderedImages.reserveCapacity(scales.count)
-        for scale in scales {
-            let pxSize = CGSize(width: pointSize.width * scale, height: pointSize.height * scale)
-            guard let img = renderCGImage(from: sourceImage, pixelSize: pxSize) else {
-                return false
-            }
-            renderedImages.append(img)
-        }
+        guard let mainCID, let registerCursor, !renderedImages.isEmpty else { return false }
 
         let cid = mainCID()
         let images = renderedImages as CFArray
@@ -273,25 +262,97 @@ final class CGSCursorBridge {
             y: (normalizedHotSpot.y * pointSize.height).rounded()
         )
         let bounds = CGRect(origin: .zero, size: pointSize)
-        var seed: Int32 = 0
+        var allOK = true
 
-        let err = cursorName.withCString {
-            registerCursor(
-                cid,
-                $0,
-                true,   // setGlobally
-                false,  // instantly = false so registering 16 slots never flashes each cursor on screen
-                1,      // frameCount
-                images,
-                pointSize,
-                hotSpot,
-                0.0,    // frameDuration
-                &seed,
-                bounds,
-                0
-            )
+        for cursorName in cursorNames {
+            backupIfNeeded(cursorName: cursorName)
+            var seed: Int32 = 0
+            let err = cursorName.withCString {
+                registerCursor(
+                    cid,
+                    $0,
+                    true,       // setGlobally
+                    instantly,
+                    frameCount,
+                    images,
+                    pointSize,
+                    hotSpot,
+                    frameDuration,
+                    &seed,
+                    bounds,
+                    0
+                )
+            }
+            if err != 0 { allOK = false }
         }
-        return err == 0
+        return allOK
+    }
+
+    /// Thread-safe pure-CoreGraphics HiDPI rendering helper (safe to call from background queues).
+    static func renderHiDPICGImages(
+        from cgSource: CGImage,
+        pointSize: CGSize,
+        scales: [CGFloat] = [1, 2, 3, 4]
+    ) -> [CGImage]? {
+        var result: [CGImage] = []
+        result.reserveCapacity(scales.count)
+        for scale in scales {
+            let pxSize = CGSize(width: pointSize.width * scale, height: pointSize.height * scale)
+            guard let img = renderCGImage(fromCGImage: cgSource, pixelSize: pxSize) else {
+                return nil
+            }
+            result.append(img)
+        }
+        return result
+    }
+
+    /// Thread-safe pure-CoreGraphics animated wheel sprite sheet builder (safe to call from background queues).
+    static func renderAnimatedWheelSpriteSheets(
+        backCG: CGImage,
+        wheelCG: CGImage,
+        handsCG: CGImage,
+        wheelNormalizedRect: CGRect,
+        pointSize: CGSize,
+        scales: [CGFloat] = [1, 2, 3],
+        frameCount: Int = 24
+    ) -> [CGImage]? {
+        var sheets: [CGImage] = []
+        sheets.reserveCapacity(scales.count)
+        for scale in scales {
+            let framePx = CGSize(width: pointSize.width * scale, height: pointSize.height * scale)
+            guard let sheet = renderAnimatedWheelSpriteSheet(
+                backCG: backCG,
+                wheelCG: wheelCG,
+                handsCG: handsCG,
+                wheelNormalizedRect: wheelNormalizedRect,
+                framePixelSize: framePx,
+                frameCount: frameCount
+            ) else {
+                return nil
+            }
+            sheets.append(sheet)
+        }
+        return sheets
+    }
+
+    /// Register a HiDPI custom cursor image globally for the given CoreGraphics cursor key.
+    @discardableResult
+    func register(
+        cursorName: String,
+        sourceImage: NSImage,
+        pointSize: CGSize,
+        normalizedHotSpot: CGPoint
+    ) -> Bool {
+        guard let cgSource = sourceImage.cgImage(forProposedRect: nil, context: nil, hints: nil),
+              let renderedImages = Self.renderHiDPICGImages(from: cgSource, pointSize: pointSize, scales: [1, 2, 3, 4]) else {
+            return false
+        }
+        return registerPrepared(
+            cursorNames: [cursorName],
+            images: renderedImages,
+            pointSize: pointSize,
+            normalizedHotSpot: normalizedHotSpot
+        )
     }
 
     /// Register a multi-frame animated HiDPI cursor using vertical sprite sheets (width x height*frameCount),
@@ -308,55 +369,28 @@ final class CGSCursorBridge {
         frameCount: Int = 24,
         frameDuration: Double = 1.0 / 24.0
     ) -> Bool {
-        guard let mainCID, let registerCursor else { return false }
-
-        backupIfNeeded(cursorName: cursorName)
-
-        // Build 1x, 2x, 3x, 4x vertical sprite sheets (keep memory reasonable: 1x, 2x, 3x)
-        let scales: [CGFloat] = [1, 2, 3]
-        var sheets: [CGImage] = []
-        sheets.reserveCapacity(scales.count)
-        for scale in scales {
-            let framePx = CGSize(width: pointSize.width * scale, height: pointSize.height * scale)
-            guard let sheet = renderAnimatedWheelSpriteSheet(
-                backImage: backImage,
-                wheelImage: wheelImage,
-                handsImage: handsImage,
+        guard let backCG = backImage.cgImage(forProposedRect: nil, context: nil, hints: nil),
+              let wheelCG = wheelImage.cgImage(forProposedRect: nil, context: nil, hints: nil),
+              let handsCG = handsImage.cgImage(forProposedRect: nil, context: nil, hints: nil),
+              let sheets = Self.renderAnimatedWheelSpriteSheets(
+                backCG: backCG,
+                wheelCG: wheelCG,
+                handsCG: handsCG,
                 wheelNormalizedRect: wheelNormalizedRect,
-                framePixelSize: framePx,
+                pointSize: pointSize,
+                scales: [1, 2, 3],
                 frameCount: frameCount
-            ) else {
-                return false
-            }
-            sheets.append(sheet)
+              ) else {
+            return false
         }
-
-        let cid = mainCID()
-        let images = sheets as CFArray
-        let hotSpot = CGPoint(
-            x: (normalizedHotSpot.x * pointSize.width).rounded(),
-            y: (normalizedHotSpot.y * pointSize.height).rounded()
+        return registerPrepared(
+            cursorNames: [cursorName],
+            images: sheets,
+            pointSize: pointSize,
+            normalizedHotSpot: normalizedHotSpot,
+            frameCount: frameCount,
+            frameDuration: frameDuration
         )
-        let bounds = CGRect(origin: .zero, size: pointSize)
-        var seed: Int32 = 0
-
-        let err = cursorName.withCString {
-            registerCursor(
-                cid,
-                $0,
-                true,
-                false,
-                frameCount,
-                images,
-                pointSize,
-                hotSpot,
-                frameDuration,
-                &seed,
-                bounds,
-                0
-            )
-        }
-        return err == 0
     }
 
     /// Restore a cursor back to its genuine macOS factory appearance.
@@ -399,7 +433,7 @@ final class CGSCursorBridge {
         return false
     }
 
-    private func renderCGImage(from image: NSImage, pixelSize: CGSize) -> CGImage? {
+    private static func renderCGImage(fromCGImage cgImage: CGImage, pixelSize: CGSize) -> CGImage? {
         let w = max(1, Int(pixelSize.width.rounded()))
         let h = max(1, Int(pixelSize.height.rounded()))
         guard let colorSpace = CGColorSpace(name: CGColorSpace.sRGB),
@@ -418,20 +452,14 @@ final class CGSCursorBridge {
         ctx.interpolationQuality = .high
         let rect = CGRect(x: 0, y: 0, width: w, height: h)
         ctx.clear(rect)
-
-        let nsCtx = NSGraphicsContext(cgContext: ctx, flipped: false)
-        NSGraphicsContext.saveGraphicsState()
-        NSGraphicsContext.current = nsCtx
-        image.draw(in: rect, from: .zero, operation: .sourceOver, fraction: 1.0)
-        NSGraphicsContext.restoreGraphicsState()
-
+        ctx.draw(cgImage, in: rect)
         return ctx.makeImage()
     }
 
-    private func renderAnimatedWheelSpriteSheet(
-        backImage: NSImage,
-        wheelImage: NSImage,
-        handsImage: NSImage,
+    private static func renderAnimatedWheelSpriteSheet(
+        backCG: CGImage,
+        wheelCG: CGImage,
+        handsCG: CGImage,
         wheelNormalizedRect: CGRect,
         framePixelSize: CGSize,
         frameCount: Int
@@ -456,20 +484,16 @@ final class CGSCursorBridge {
         ctx.interpolationQuality = .high
         ctx.clear(CGRect(x: 0, y: 0, width: fw, height: totalH))
 
-        let nsCtx = NSGraphicsContext(cgContext: ctx, flipped: false)
-        NSGraphicsContext.saveGraphicsState()
-        NSGraphicsContext.current = nsCtx
-
         let w = CGFloat(fw)
         let h = CGFloat(fh)
 
         for i in 0..<frameCount {
-            // CoreGraphics reads vertical sprite sheets top-to-bottom; in flipped=false CGContext, top frame is highest y.
+            // CoreGraphics reads vertical sprite sheets top-to-bottom; in CGContext origin bottom-left, top frame is highest y.
             let frameOriginY = CGFloat(frameCount - 1 - i) * h
             let frameRect = CGRect(x: 0, y: frameOriginY, width: w, height: h)
 
             // 1. Draw Naiwa base
-            backImage.draw(in: frameRect, from: .zero, operation: .sourceOver, fraction: 1.0)
+            ctx.draw(backCG, in: frameRect)
 
             // 2. Draw rotated rainbow beachball wheel
             // wheelNormalizedRect is in top-left origin; convert to bottom-left origin inside frameRect
@@ -485,19 +509,13 @@ final class CGSCursorBridge {
             ctx.saveGState()
             ctx.translateBy(x: wheelCenter.x, y: wheelCenter.y)
             ctx.rotate(by: angle)
-            wheelImage.draw(
-                in: CGRect(x: -ww / 2, y: -wh / 2, width: ww, height: wh),
-                from: .zero,
-                operation: .sourceOver,
-                fraction: 1.0
-            )
+            ctx.draw(wheelCG, in: CGRect(x: -ww / 2, y: -wh / 2, width: ww, height: wh))
             ctx.restoreGState()
 
             // 3. Draw Naiwa's gripping fingers on top of the wheel rim
-            handsImage.draw(in: frameRect, from: .zero, operation: .sourceOver, fraction: 1.0)
+            ctx.draw(handsCG, in: frameRect)
         }
 
-        NSGraphicsContext.restoreGraphicsState()
         return ctx.makeImage()
     }
 }
