@@ -9,11 +9,15 @@ enum CursorSlotID: String, CaseIterable, Identifiable, Codable {
     case openHand
     case closedHand
     case copy
+    case alias
     case crosshair
     case wait
+    case zoomIn
+    case zoomOut
     case resizeLR
     case resizeUD
-    case zoomIn
+    case resizeNWSE
+    case resizeNESW
 
     var id: String { rawValue }
 
@@ -26,11 +30,15 @@ enum CursorSlotID: String, CaseIterable, Identifiable, Codable {
         case .openHand: return "张手抓移"
         case .closedHand: return "按住拖拽"
         case .copy: return "拖拽复制"
+        case .alias: return "创建替身"
         case .crosshair: return "十字准星"
         case .wait: return "彩虹加载"
+        case .zoomIn: return "放大镜"
+        case .zoomOut: return "缩小镜"
         case .resizeLR: return "左右缩放"
         case .resizeUD: return "上下缩放"
-        case .zoomIn: return "放大镜"
+        case .resizeNWSE: return "斜向缩放 ↘"
+        case .resizeNESW: return "斜向缩放 ↙"
         }
     }
 
@@ -43,11 +51,15 @@ enum CursorSlotID: String, CaseIterable, Identifiable, Codable {
         case .openHand: return "Open Hand · 悬停画布"
         case .closedHand: return "Closed Hand · 拖动中"
         case .copy: return "Drag Copy · Option 复制"
+        case .alias: return "Make Alias · 创建替身"
         case .crosshair: return "Crosshair · 精准选区"
         case .wait: return "Wait · 24帧动态转圈"
+        case .zoomIn: return "Zoom In · 放大预览"
+        case .zoomOut: return "Zoom Out · 缩小预览"
         case .resizeLR: return "Resize ↔ · 水平调节"
         case .resizeUD: return "Resize ↕ · 垂直调节"
-        case .zoomIn: return "Zoom In · 放大预览"
+        case .resizeNWSE: return "Resize ⤡ · 左上右下"
+        case .resizeNESW: return "Resize ⤢ · 右上左下"
         }
     }
 
@@ -64,11 +76,15 @@ enum CursorSlotID: String, CaseIterable, Identifiable, Codable {
         case .openHand: return "naiwa_openhand"
         case .closedHand: return "naiwa_closedhand"
         case .copy: return "naiwa_copy"
+        case .alias: return "naiwa_alias"
         case .crosshair: return "naiwa_crosshair"
         case .wait: return "naiwa_wait"
+        case .zoomIn: return "naiwa_zoomin"
+        case .zoomOut: return "naiwa_zoomout"
         case .resizeLR: return "naiwa_resize_lr"
         case .resizeUD: return "naiwa_resize_ud"
-        case .zoomIn: return "naiwa_zoomin"
+        case .resizeNWSE: return "naiwa_resize_nwse"
+        case .resizeNESW: return "naiwa_resize_nesw"
         }
     }
 
@@ -89,23 +105,31 @@ enum CursorSlotID: String, CaseIterable, Identifiable, Codable {
             return ["com.apple.cursor.11"]
         case .copy:
             return ["com.apple.cursor.5"]
+        case .alias:
+            return ["com.apple.cursor.2"]
         case .crosshair:
             return ["com.apple.cursor.20"]
         case .wait:
             return ["com.apple.coregraphics.Wait"]
+        case .zoomIn:
+            return ["com.apple.cursor.42"]
+        case .zoomOut:
+            return ["com.apple.cursor.43"]
         case .resizeLR:
             return ["com.apple.cursor.19", "com.apple.cursor.28"]
         case .resizeUD:
             return ["com.apple.cursor.23", "com.apple.cursor.32"]
-        case .zoomIn:
-            return ["com.apple.cursor.42"]
+        case .resizeNWSE:
+            return ["com.apple.cursor.34"]
+        case .resizeNESW:
+            return ["com.apple.cursor.30"]
         }
     }
 
     /// Normalized hotspot in [0, 1] x [0, 1] (top-left origin, matching CoreGraphics).
     var normalizedHotSpot: CGPoint {
         switch self {
-        case .arrow:
+        case .arrow, .copy, .alias:
             return CGPoint(x: 0.155, y: 0.085)
         case .ibeam:
             return CGPoint(x: 0.405, y: 0.500)
@@ -117,20 +141,20 @@ enum CursorSlotID: String, CaseIterable, Identifiable, Codable {
             return CGPoint(x: 0.310, y: 0.440)
         case .closedHand:
             return CGPoint(x: 0.340, y: 0.460)
-        case .copy:
-            return CGPoint(x: 0.155, y: 0.085)
         case .crosshair:
             return CGPoint(x: 0.345, y: 0.375)
-        case .wait, .resizeLR, .resizeUD, .zoomIn:
-            return CGPoint(x: 0.403, y: 0.464)
+        case .wait, .zoomIn, .zoomOut, .resizeLR, .resizeUD, .resizeNWSE, .resizeNESW:
+            return CGPoint(x: 0.423, y: 0.464)
         }
     }
 
     /// Relative size multiplier so each cursor feels balanced visually.
     var sizeMultiplier: CGFloat {
         switch self {
-        case .arrow, .copy, .pointing, .openHand, .closedHand: return 1.00
-        case .ibeam, .notAllowed, .crosshair, .wait, .resizeLR, .resizeUD, .zoomIn: return 0.96
+        case .arrow, .copy, .alias, .pointing, .openHand, .closedHand:
+            return 1.00
+        case .ibeam, .notAllowed, .crosshair, .wait, .zoomIn, .zoomOut, .resizeLR, .resizeUD, .resizeNWSE, .resizeNESW:
+            return 0.96
         }
     }
 
@@ -143,14 +167,22 @@ enum CursorSlotID: String, CaseIterable, Identifiable, Codable {
         case .openHand: return .openHand
         case .closedHand: return .closedHand
         case .copy: return .dragCopy
+        case .alias: return .dragLink
         case .crosshair: return .crosshair
         case .wait: return .arrow
+        case .zoomIn:
+            if #available(macOS 15.0, *) { return .zoomIn }
+            return .arrow
+        case .zoomOut:
+            if #available(macOS 15.0, *) { return .zoomOut }
+            return .arrow
         case .resizeLR: return .resizeLeftRight
         case .resizeUD: return .resizeUpDown
-        case .zoomIn:
-            if #available(macOS 15.0, *) {
-                return .zoomIn
-            }
+        case .resizeNWSE:
+            if #available(macOS 15.0, *) { return .frameResize(position: .topLeft, directions: .all) }
+            return .arrow
+        case .resizeNESW:
+            if #available(macOS 15.0, *) { return .frameResize(position: .topRight, directions: .all) }
             return .arrow
         }
     }

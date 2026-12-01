@@ -68,7 +68,7 @@ struct ContentView: View {
                 .padding(.trailing, 14)
                 .ignoresSafeArea(.container, edges: .top)
         }
-        .frame(width: 760, height: 444)
+        .frame(width: 760, height: 536)
     }
 
     // MARK: - Top-Right Master Pill
@@ -348,7 +348,7 @@ private struct CursorTile: View, Equatable {
                                 .resizable()
                                 .interpolation(.high)
                                 .aspectRatio(contentMode: .fit)
-                                .frame(width: 70, height: 70)
+                                .frame(width: 64, height: 64)
                                 .shadow(
                                     color: Color.black.opacity(isSelected ? 0.24 : (isHovered ? 0.18 : 0.10)),
                                     radius: isSelected ? 7 : 4,
@@ -358,7 +358,7 @@ private struct CursorTile: View, Equatable {
                                 .saturation(isEnabled ? 1.0 : 0.12)
                                 .opacity(isEnabled ? 1.0 : 0.34)
                         } else {
-                            Color.clear.frame(width: 70, height: 70)
+                            Color.clear.frame(width: 64, height: 64)
                         }
                     }
                     .frame(maxWidth: .infinity)
