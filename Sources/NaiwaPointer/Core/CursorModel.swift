@@ -155,22 +155,30 @@ enum CursorSlotID: String, CaseIterable, Identifiable, Codable {
         }
     }
 
+    private static var bundledImageCache: [String: NSImage] = [:]
+
     static func loadBundledImage(named name: String) -> NSImage? {
+        if let cached = bundledImageCache[name] {
+            return cached
+        }
+        var loaded: NSImage?
         #if SWIFT_PACKAGE
         if let url = Bundle.module.url(forResource: name, withExtension: "png") {
-            return NSImage(contentsOf: url)
-        }
-        if let url = Bundle.module.url(forResource: name, withExtension: "png", subdirectory: "Cursors") {
-            return NSImage(contentsOf: url)
+            loaded = NSImage(contentsOf: url)
+        } else if let url = Bundle.module.url(forResource: name, withExtension: "png", subdirectory: "Cursors") {
+            loaded = NSImage(contentsOf: url)
         }
         #endif
-        if let url = Bundle.main.url(forResource: name, withExtension: "png", subdirectory: "Cursors") {
-            return NSImage(contentsOf: url)
+        if loaded == nil, let url = Bundle.main.url(forResource: name, withExtension: "png", subdirectory: "Cursors") {
+            loaded = NSImage(contentsOf: url)
         }
-        if let url = Bundle.main.url(forResource: name, withExtension: "png") {
-            return NSImage(contentsOf: url)
+        if loaded == nil, let url = Bundle.main.url(forResource: name, withExtension: "png") {
+            loaded = NSImage(contentsOf: url)
         }
-        return nil
+        if let loaded {
+            bundledImageCache[name] = loaded
+        }
+        return loaded
     }
 
     func bundledImage() -> NSImage? {
