@@ -46,8 +46,8 @@
         <sub>十字准星 · 丹宁</sub>
       </td>
       <td align="center" width="150">
-        <img src="docs/grid_wait.png" width="104" alt="Wait" /><br />
-        <sub>彩虹加载 · 樱粉</sub>
+        <img src="docs/grid_wait.gif" width="104" alt="Wait" /><br />
+        <sub>彩虹加载 · 柠檬</sub>
       </td>
       <td align="center" width="150">
         <img src="docs/grid_zoomin.png" width="104" alt="Zoom In" /><br />
@@ -55,7 +55,7 @@
       </td>
       <td align="center" width="150">
         <img src="docs/grid_zoomout.png" width="104" alt="Zoom Out" /><br />
-        <sub>缩小镜 · 海盐</sub>
+        <sub>缩小镜 · 松绿</sub>
       </td>
     </tr>
     <tr>
@@ -69,14 +69,26 @@
       </td>
       <td align="center" width="150">
         <img src="docs/grid_resize_nwse.png" width="104" alt="Resize NW-SE" /><br />
-        <sub>斜向缩放 ↘ · 橘子</sub>
+        <sub>斜向缩放 ↘ · 葡萄</sub>
       </td>
       <td align="center" width="150">
         <img src="docs/grid_resize_nesw.png" width="104" alt="Resize NE-SW" /><br />
-        <sub>斜向缩放 ↙ · 抹茶</sub>
+        <sub>斜向缩放 ↙ · 靛蓝</sub>
       </td>
     </tr>
   </table>
+</p>
+
+## 界面
+
+<p align="center">
+  <img src="docs/app_preview.png" width="720" alt="Naiwa Pointer App UI" />
+</p>
+
+## 点击热区
+
+<p align="center">
+  <img src="docs/hotspots.png" width="720" alt="Cursor Hotspots Calibration" />
 </p>
 
 ## 运行

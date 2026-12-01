@@ -13,7 +13,7 @@ struct ContentView: View {
     @State private var colorScope: ColorScope = .all
 
     private let gridColumns = Array(repeating: GridItem(.flexible(), spacing: 10), count: 4)
-    private let colorColumns = Array(repeating: GridItem(.flexible(), spacing: 9), count: 6)
+    private let colorColumns = Array(repeating: GridItem(.flexible(), spacing: 10), count: 4)
 
     /// Smooth 1pt-precision binding without discrete tick marks on the macOS slider.
     private var smoothSizeBinding: Binding<Double> {

@@ -8,13 +8,19 @@ enum NaiwaColorPreset: String, CaseIterable, Identifiable, Codable {
     case tangerineOrange
     case coralRed
     case sakuraPink
+    // Row 2: Berry & Twilight
     case berryRose
+    case grapeViolet
     case taroPurple
-    // Row 2: Cool & Earthy
-    case skyBlue
+    case indigoBlue
+    // Row 3: Ocean & Forest
     case denimBlue
+    case skyBlue
     case mintTeal
+    case pineGreen
+    // Row 4: Fresh & Earthy
     case matchaGreen
+    case yuzuLemon
     case cocoaBrown
     case charcoalGray
 
@@ -27,11 +33,15 @@ enum NaiwaColorPreset: String, CaseIterable, Identifiable, Codable {
         case .coralRed: return "草莓"
         case .sakuraPink: return "樱粉"
         case .berryRose: return "树莓"
+        case .grapeViolet: return "葡萄"
         case .taroPurple: return "香芋"
-        case .skyBlue: return "海盐"
+        case .indigoBlue: return "靛蓝"
         case .denimBlue: return "丹宁"
+        case .skyBlue: return "海盐"
         case .mintTeal: return "薄荷"
+        case .pineGreen: return "松绿"
         case .matchaGreen: return "抹茶"
+        case .yuzuLemon: return "柠檬"
         case .cocoaBrown: return "可可"
         case .charcoalGray: return "炭灰"
         }
@@ -45,11 +55,15 @@ enum NaiwaColorPreset: String, CaseIterable, Identifiable, Codable {
         case .coralRed: return (0.90, 0.30, 0.32)
         case .sakuraPink: return (0.96, 0.58, 0.70)
         case .berryRose: return (0.82, 0.42, 0.68)
-        case .taroPurple: return (0.64, 0.50, 0.90)
+        case .grapeViolet: return (0.62, 0.36, 0.78)
+        case .taroPurple: return (0.68, 0.56, 0.92)
+        case .indigoBlue: return (0.44, 0.50, 0.86)
+        case .denimBlue: return (0.30, 0.44, 0.74)
         case .skyBlue: return (0.40, 0.72, 0.96)
-        case .denimBlue: return (0.30, 0.42, 0.72)
         case .mintTeal: return (0.36, 0.82, 0.74)
+        case .pineGreen: return (0.28, 0.62, 0.46)
         case .matchaGreen: return (0.52, 0.78, 0.40)
+        case .yuzuLemon: return (0.84, 0.86, 0.28)
         case .cocoaBrown: return (0.60, 0.42, 0.27)
         case .charcoalGray: return (0.34, 0.36, 0.40)
         }
@@ -62,11 +76,15 @@ enum NaiwaColorPreset: String, CaseIterable, Identifiable, Codable {
         case .coralRed: return 358.0
         case .sakuraPink: return 340.0
         case .berryRose: return 320.0
-        case .taroPurple: return 268.0
-        case .skyBlue: return 204.0
-        case .denimBlue: return 220.0
+        case .grapeViolet: return 286.0
+        case .taroPurple: return 266.0
+        case .indigoBlue: return 240.0
+        case .denimBlue: return 218.0
+        case .skyBlue: return 202.0
         case .mintTeal: return 168.0
+        case .pineGreen: return 146.0
         case .matchaGreen: return 102.0
+        case .yuzuLemon: return 62.0
         case .cocoaBrown: return 27.0
         case .charcoalGray: return 220.0
         }
@@ -79,11 +97,15 @@ enum NaiwaColorPreset: String, CaseIterable, Identifiable, Codable {
         case .coralRed: return 0.76
         case .sakuraPink: return 0.48
         case .berryRose: return 0.52
-        case .taroPurple: return 0.48
-        case .skyBlue: return 0.64
+        case .grapeViolet: return 0.58
+        case .taroPurple: return 0.46
+        case .indigoBlue: return 0.54
         case .denimBlue: return 0.62
+        case .skyBlue: return 0.64
         case .mintTeal: return 0.56
+        case .pineGreen: return 0.58
         case .matchaGreen: return 0.48
+        case .yuzuLemon: return 0.76
         case .cocoaBrown: return 0.58
         case .charcoalGray: return 0.10
         }
@@ -96,11 +118,15 @@ enum NaiwaColorPreset: String, CaseIterable, Identifiable, Codable {
         case .coralRed: return 0.94
         case .sakuraPink: return 1.02
         case .berryRose: return 0.88
-        case .taroPurple: return 0.94
-        case .skyBlue: return 0.98
+        case .grapeViolet: return 0.78
+        case .taroPurple: return 0.95
+        case .indigoBlue: return 0.86
         case .denimBlue: return 0.72
+        case .skyBlue: return 0.98
         case .mintTeal: return 0.92
+        case .pineGreen: return 0.68
         case .matchaGreen: return 0.86
+        case .yuzuLemon: return 0.96
         case .cocoaBrown: return 0.64
         case .charcoalGray: return 0.42
         }
@@ -114,11 +140,15 @@ enum NaiwaColorPreset: String, CaseIterable, Identifiable, Codable {
         case .coralRed: return (0.35, 1.02, 0.25)
         case .sakuraPink: return (0.28, 1.03, 0.30)
         case .berryRose: return (0.28, 1.02, 0.25)
+        case .grapeViolet: return (0.22, 1.00, 0.20)
         case .taroPurple: return (0.25, 1.02, 0.30)
-        case .skyBlue: return (0.25, 1.02, 0.20)
+        case .indigoBlue: return (0.22, 1.01, 0.18)
         case .denimBlue: return (0.22, 1.00, 0.15)
+        case .skyBlue: return (0.25, 1.02, 0.20)
         case .mintTeal: return (0.25, 1.02, 0.20)
+        case .pineGreen: return (0.25, 1.00, 0.15)
         case .matchaGreen: return (0.32, 1.02, 0.20)
+        case .yuzuLemon: return (0.38, 1.02, 0.15)
         case .cocoaBrown: return (0.48, 0.98, 0.10)
         case .charcoalGray: return (0.20, 0.98, 0.05)
         }

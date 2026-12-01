@@ -78,7 +78,7 @@ struct MenuBarView: View {
                         .foregroundStyle(.secondary)
                 }
 
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 6), spacing: 7) {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 8), spacing: 6) {
                     ForEach(NaiwaColorPreset.allCases) { preset in
                         let selected = manager.colorPreset == preset
                         let rgb = preset.swatchRGB
@@ -88,7 +88,7 @@ struct MenuBarView: View {
                         } label: {
                             Circle()
                                 .fill(color)
-                                .frame(width: 20, height: 20)
+                                .frame(width: 18, height: 18)
                                 .overlay(
                                     Circle()
                                         .strokeBorder(Color.primary.opacity(selected ? 0.85 : 0.15), lineWidth: selected ? 2 : 1)
