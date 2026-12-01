@@ -32,6 +32,16 @@ final class CursorManager: ObservableObject {
         }
     }
 
+    @Published var colorPreset: NaiwaColorPreset {
+        didSet {
+            UserDefaults.standard.set(colorPreset.rawValue, forKey: Keys.colorPreset)
+            if isNaiwaEnabled {
+                applyAllEnabledCursors()
+            }
+            statusMessage = "已切换为「\(colorPreset.title)」奶蛙"
+        }
+    }
+
     @Published var enabledSlots: Set<CursorSlotID> {
         didSet {
             let raw = enabledSlots.map(\.rawValue)
@@ -54,6 +64,7 @@ final class CursorManager: ObservableObject {
         static let keepActiveOnQuit = "naiwa.keepActiveOnQuit"
         static let enabledSlots = "naiwa.enabledSlots"
         static let knownSlots = "naiwa.knownSlots"
+        static let colorPreset = "naiwa.colorPreset"
     }
 
     private var observers: [NSObjectProtocol] = []
@@ -66,6 +77,13 @@ final class CursorManager: ObservableObject {
             self.keepActiveOnQuit = UserDefaults.standard.bool(forKey: Keys.keepActiveOnQuit)
         } else {
             self.keepActiveOnQuit = true
+        }
+
+        if let rawColor = UserDefaults.standard.string(forKey: Keys.colorPreset),
+           let savedColor = NaiwaColorPreset(rawValue: rawColor) {
+            self.colorPreset = savedColor
+        } else {
+            self.colorPreset = .classicYellow
         }
 
         let allSlots = Set(CursorSlotID.allCases)
@@ -131,7 +149,33 @@ final class CursorManager: ObservableObject {
         if let path = customImagePaths[slot], let img = NSImage(contentsOfFile: path) {
             return img
         }
-        return slot.bundledImage()
+        // For Wait, composite recolored body/hands with the untouched rainbow beachball wheel
+        if slot == .wait, colorPreset != .classicYellow,
+           let back = CursorSlotID.loadBundledImage(named: "naiwa_wait_back"),
+           let wheel = CursorSlotID.loadBundledImage(named: "naiwa_wait_wheel"),
+           let hands = CursorSlotID.loadBundledImage(named: "naiwa_wait_hands") {
+            let rBack = NaiwaColorizer.shared.recolor(image: back, cacheKey: "wait_back", preset: colorPreset)
+            let rHands = NaiwaColorizer.shared.recolor(image: hands, cacheKey: "wait_hands", preset: colorPreset)
+            return composeWaitPreview(back: rBack, wheel: wheel, hands: rHands)
+        }
+        guard let base = slot.bundledImage() else { return nil }
+        return NaiwaColorizer.shared.recolor(image: base, cacheKey: slot.rawValue, preset: colorPreset)
+    }
+
+    private func composeWaitPreview(back: NSImage, wheel: NSImage, hands: NSImage) -> NSImage {
+        let size = NSSize(width: 256, height: 256)
+        let out = NSImage(size: size)
+        out.lockFocus()
+        let rect = NSRect(origin: .zero, size: size)
+        back.draw(in: rect)
+        let wx = 0.1494 * size.width
+        let wyTop = 0.2100 * size.height
+        let ww = 0.5078 * size.width
+        let wh = 0.5078 * size.height
+        wheel.draw(in: NSRect(x: wx, y: size.height - wyTop - wh, width: ww, height: wh))
+        hands.draw(in: rect)
+        out.unlockFocus()
+        return out
     }
 
     func isSlotEnabled(_ slot: CursorSlotID) -> Bool {
@@ -188,14 +232,16 @@ final class CursorManager: ObservableObject {
            let back = CursorSlotID.loadBundledImage(named: "naiwa_wait_back"),
            let wheel = CursorSlotID.loadBundledImage(named: "naiwa_wait_wheel"),
            let hands = CursorSlotID.loadBundledImage(named: "naiwa_wait_hands") {
+            let rBack = NaiwaColorizer.shared.recolor(image: back, cacheKey: "wait_back", preset: colorPreset)
+            let rHands = NaiwaColorizer.shared.recolor(image: hands, cacheKey: "wait_hands", preset: colorPreset)
             let wheelRect = CGRect(x: 0.1494, y: 0.2100, width: 0.5078, height: 0.5078)
             var ok = true
             for name in slot.systemCursorNames {
                 let res = CGSCursorBridge.shared.registerAnimatedWheel(
                     cursorName: name,
-                    backImage: back,
+                    backImage: rBack,
                     wheelImage: wheel,
-                    handsImage: hands,
+                    handsImage: rHands,
                     wheelNormalizedRect: wheelRect,
                     pointSize: size,
                     normalizedHotSpot: slot.normalizedHotSpot,

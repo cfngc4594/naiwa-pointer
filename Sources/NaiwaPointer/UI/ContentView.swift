@@ -15,15 +15,20 @@ struct ContentView: View {
         GridItem(.flexible(), spacing: 14)
     ]
 
+    private var activeAccent: Color {
+        let rgb = manager.colorPreset.swatchRGB
+        return Color(red: rgb.0, green: rgb.1, blue: rgb.2)
+    }
+
     var body: some View {
         ZStack {
             VisualEffectBackground(material: .underWindowBackground, blendingMode: .behindWindow)
                 .ignoresSafeArea()
 
-            // Subtle warm ambient glow behind top hero
+            // Subtle ambient glow adapting to the active Naiwa color
             RadialGradient(
                 colors: [
-                    NaiwaTheme.gold.opacity(manager.isNaiwaEnabled ? 0.16 : 0.05),
+                    activeAccent.opacity(manager.isNaiwaEnabled ? 0.17 : 0.06),
                     Color.clear
                 ],
                 center: .topLeading,
@@ -31,7 +36,8 @@ struct ContentView: View {
                 endRadius: 420
             )
             .ignoresSafeArea()
-            .animation(.easeInOut(duration: 0.45), value: manager.isNaiwaEnabled)
+            .animation(.easeInOut(duration: 0.4), value: manager.isNaiwaEnabled)
+            .animation(.easeInOut(duration: 0.35), value: manager.colorPreset)
 
             VStack(spacing: 14) {
                 heroHeader
@@ -218,63 +224,121 @@ struct ContentView: View {
     // MARK: - Controls Bar
 
     private var controlsBar: some View {
-        HStack(spacing: 16) {
-            // Size slider
-            HStack(spacing: 10) {
-                Image(systemName: "arrow.up.left.and.arrow.down.right")
-                    .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(.secondary)
+        VStack(spacing: 10) {
+            HStack(spacing: 14) {
+                // Size slider
+                HStack(spacing: 8) {
+                    Image(systemName: "arrow.up.left.and.arrow.down.right")
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(.secondary)
 
-                Text("光标尺寸")
-                    .font(.system(size: 12.5, weight: .medium))
+                    Text("尺寸")
+                        .font(.system(size: 12.5, weight: .medium))
 
-                Slider(value: $manager.cursorSize, in: 32...80, step: 2)
-                    .tint(NaiwaTheme.gold)
-                    .frame(width: 150)
+                    Slider(value: $manager.cursorSize, in: 32...80, step: 2)
+                        .tint(activeAccent)
+                        .frame(width: 140)
 
-                Text("\(Int(manager.cursorSize)) pt")
-                    .font(.system(size: 12, weight: .semibold, design: .monospaced))
-                    .foregroundStyle(.secondary)
-                    .frame(width: 44, alignment: .trailing)
+                    Text("\(Int(manager.cursorSize)) pt")
+                        .font(.system(size: 12, weight: .semibold, design: .monospaced))
+                        .foregroundStyle(.secondary)
+                        .frame(width: 44, alignment: .trailing)
+                }
+
+                Divider()
+                    .frame(height: 16)
+
+                // Quick size presets
+                HStack(spacing: 5) {
+                    ForEach(CursorSizePreset.allCases) { preset in
+                        let selected = abs(manager.cursorSize - preset.size) < 1.5
+                        Button {
+                            withAnimation(.easeOut(duration: 0.18)) {
+                                manager.cursorSize = preset.size
+                            }
+                        } label: {
+                            Text(preset.rawValue)
+                                .font(.system(size: 11.5, weight: selected ? .semibold : .medium))
+                                .foregroundStyle(selected ? Color.black.opacity(0.85) : .secondary)
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 5)
+                                .background(
+                                    Capsule(style: .continuous)
+                                        .fill(selected ? NaiwaTheme.gold : Color.primary.opacity(0.06))
+                                )
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+
+                Spacer()
+
+                // Keep active on quit toggle
+                Toggle(isOn: $manager.keepActiveOnQuit) {
+                    Text("退出后保持")
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(.secondary)
+                }
+                .toggleStyle(.switch)
+                .controlSize(.mini)
+                .tint(NaiwaTheme.gold)
             }
 
             Divider()
-                .frame(height: 18)
+                .opacity(0.45)
 
-            // Quick size presets
-            HStack(spacing: 6) {
-                ForEach(CursorSizePreset.allCases) { preset in
-                    let selected = abs(manager.cursorSize - preset.size) < 1.5
-                    Button {
-                        withAnimation(.easeOut(duration: 0.18)) {
-                            manager.cursorSize = preset.size
-                        }
-                    } label: {
-                        Text(preset.rawValue)
-                            .font(.system(size: 11.5, weight: selected ? .semibold : .medium))
-                            .foregroundStyle(selected ? Color.black.opacity(0.85) : .secondary)
-                            .padding(.horizontal, 10)
+            // Naiwa color swatch selector
+            HStack(spacing: 10) {
+                HStack(spacing: 6) {
+                    Image(systemName: "paintpalette.fill")
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(activeAccent)
+                    Text("奶蛙换色")
+                        .font(.system(size: 12.5, weight: .medium))
+                }
+
+                HStack(spacing: 7) {
+                    ForEach(NaiwaColorPreset.allCases) { preset in
+                        let selected = manager.colorPreset == preset
+                        let rgb = preset.swatchRGB
+                        let swatchColor = Color(red: rgb.0, green: rgb.1, blue: rgb.2)
+
+                        Button {
+                            withAnimation(.spring(response: 0.25, dampingFraction: 0.78)) {
+                                manager.colorPreset = preset
+                            }
+                        } label: {
+                            HStack(spacing: 5) {
+                                Circle()
+                                    .fill(swatchColor)
+                                    .frame(width: 12, height: 12)
+                                    .overlay(
+                                        Circle()
+                                            .strokeBorder(Color.white.opacity(0.6), lineWidth: 1)
+                                    )
+                                    .shadow(color: swatchColor.opacity(0.4), radius: 2, y: 1)
+
+                                Text(preset.title)
+                                    .font(.system(size: 11.5, weight: selected ? .semibold : .medium))
+                                    .foregroundStyle(selected ? .primary : .secondary)
+                            }
+                            .padding(.horizontal, 9)
                             .padding(.vertical, 5)
                             .background(
                                 Capsule(style: .continuous)
-                                    .fill(selected ? NaiwaTheme.gold : Color.primary.opacity(0.06))
+                                    .fill(selected ? swatchColor.opacity(0.18) : Color.primary.opacity(0.05))
                             )
+                            .overlay(
+                                Capsule(style: .continuous)
+                                    .strokeBorder(selected ? swatchColor.opacity(0.65) : Color.clear, lineWidth: 1.2)
+                            )
+                        }
+                        .buttonStyle(.plain)
                     }
-                    .buttonStyle(.plain)
                 }
-            }
 
-            Spacer()
-
-            // Keep active on quit toggle
-            Toggle(isOn: $manager.keepActiveOnQuit) {
-                Text("退出后保持")
-                    .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(.secondary)
+                Spacer()
             }
-            .toggleStyle(.switch)
-            .controlSize(.mini)
-            .tint(NaiwaTheme.gold)
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 11)

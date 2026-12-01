@@ -67,6 +67,41 @@ struct MenuBarView: View {
                 }
             }
 
+            VStack(alignment: .leading, spacing: 6) {
+                HStack {
+                    Text("奶蛙配色")
+                        .font(.system(size: 11.5, weight: .medium))
+                        .foregroundStyle(.secondary)
+                    Spacer()
+                    Text(manager.colorPreset.title)
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(.secondary)
+                }
+
+                HStack(spacing: 8) {
+                    ForEach(NaiwaColorPreset.allCases) { preset in
+                        let selected = manager.colorPreset == preset
+                        let rgb = preset.swatchRGB
+                        let color = Color(red: rgb.0, green: rgb.1, blue: rgb.2)
+                        Button {
+                            manager.colorPreset = preset
+                        } label: {
+                            Circle()
+                                .fill(color)
+                                .frame(width: 20, height: 20)
+                                .overlay(
+                                    Circle()
+                                        .strokeBorder(Color.primary.opacity(selected ? 0.85 : 0.15), lineWidth: selected ? 2 : 1)
+                                )
+                                .scaleEffect(selected ? 1.12 : 1.0)
+                        }
+                        .buttonStyle(.plain)
+                        .help(preset.title)
+                    }
+                    Spacer()
+                }
+            }
+
             Divider()
 
             VStack(spacing: 4) {
