@@ -43,7 +43,7 @@ struct ContentView: View {
             .padding(.top, 10)
             .padding(.bottom, 20)
         }
-        .frame(minWidth: 760, idealWidth: 800, maxWidth: 920, minHeight: 575, idealHeight: 600, maxHeight: 680)
+        .frame(minWidth: 780, idealWidth: 820, maxWidth: 940, minHeight: 710, idealHeight: 740, maxHeight: 820)
         .onAppear {
             withAnimation(.easeInOut(duration: 2.2).repeatForever(autoreverses: true)) {
                 floatOffset = -5
@@ -315,29 +315,13 @@ struct ContentView: View {
 
                 Spacer()
 
-                Text("将鼠标移到下方不同控件上，立即体验 4 种奶蛙光标")
+                Text("将鼠标移到任意卡片或下方控件上，立即体验全部 8 种奶蛙光标")
                     .font(.system(size: 11))
                     .foregroundStyle(.tertiary)
             }
 
-            HStack(spacing: 10) {
-                // 1. Arrow zone
-                HStack(spacing: 6) {
-                    Image(systemName: "cursorarrow")
-                        .font(.system(size: 11, weight: .semibold))
-                    Text("默认箭头")
-                        .font(.system(size: 12, weight: .medium))
-                }
-                .foregroundStyle(.secondary)
-                .padding(.horizontal, 12)
-                .padding(.vertical, 8)
-                .background(
-                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .fill(Color.primary.opacity(0.05))
-                )
-                .hoverCursor(.arrow)
-
-                // 2. I-Beam text field
+            HStack(spacing: 8) {
+                // 1. I-Beam text field
                 HStack(spacing: 6) {
                     Image(systemName: "character.cursor.ibeam")
                         .font(.system(size: 11, weight: .semibold))
@@ -346,7 +330,7 @@ struct ContentView: View {
                         .textFieldStyle(.plain)
                         .font(.system(size: 12))
                 }
-                .padding(.horizontal, 11)
+                .padding(.horizontal, 10)
                 .padding(.vertical, 7)
                 .background(
                     RoundedRectangle(cornerRadius: 10, style: .continuous)
@@ -357,21 +341,20 @@ struct ContentView: View {
                         .strokeBorder(Color.primary.opacity(0.1), lineWidth: 1)
                 )
 
-                // 3. Pointing hand link
+                // 2. Pointing hand link
                 Button {
-                    // Fun gentle bounce feedback
                     if !manager.isNaiwaEnabled {
                         manager.isNaiwaEnabled = true
                     }
                 } label: {
-                    HStack(spacing: 6) {
+                    HStack(spacing: 5) {
                         Image(systemName: "hand.point.up.left")
                             .font(.system(size: 11, weight: .semibold))
-                        Text("链接手指")
+                        Text("手指")
                             .font(.system(size: 12, weight: .semibold))
                     }
                     .foregroundStyle(NaiwaTheme.goldDeep)
-                    .padding(.horizontal, 12)
+                    .padding(.horizontal, 11)
                     .padding(.vertical, 8)
                     .background(
                         RoundedRectangle(cornerRadius: 10, style: .continuous)
@@ -381,15 +364,51 @@ struct ContentView: View {
                 .buttonStyle(.plain)
                 .hoverCursor(.pointingHand)
 
-                // 4. Not allowed badge
-                HStack(spacing: 6) {
-                    Image(systemName: "nosign")
+                // 3. Open / Closed Hand grab test
+                GrabTestPill()
+
+                // 4. Copy cursor
+                HStack(spacing: 5) {
+                    Image(systemName: "plus.circle")
                         .font(.system(size: 11, weight: .semibold))
-                    Text("禁止状态")
+                        .foregroundStyle(NaiwaTheme.mint)
+                    Text("复制")
                         .font(.system(size: 12, weight: .medium))
                 }
                 .foregroundStyle(.secondary)
-                .padding(.horizontal, 12)
+                .padding(.horizontal, 11)
+                .padding(.vertical, 8)
+                .background(
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .fill(NaiwaTheme.mint.opacity(0.10))
+                )
+                .hoverCursor(.dragCopy)
+
+                // 5. Crosshair cursor
+                HStack(spacing: 5) {
+                    Image(systemName: "plus")
+                        .font(.system(size: 11, weight: .semibold))
+                    Text("准星")
+                        .font(.system(size: 12, weight: .medium))
+                }
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, 11)
+                .padding(.vertical, 8)
+                .background(
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .fill(Color.primary.opacity(0.06))
+                )
+                .hoverCursor(.crosshair)
+
+                // 6. Not allowed badge
+                HStack(spacing: 5) {
+                    Image(systemName: "nosign")
+                        .font(.system(size: 11, weight: .semibold))
+                    Text("禁止")
+                        .font(.system(size: 12, weight: .medium))
+                }
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, 11)
                 .padding(.vertical, 8)
                 .background(
                     RoundedRectangle(cornerRadius: 10, style: .continuous)
@@ -447,16 +466,11 @@ private struct CursorCardView: View {
     }
 
     private var previewCursor: NSCursor {
-        switch slot {
-        case .arrow: return .arrow
-        case .ibeam: return .iBeam
-        case .pointing: return .pointingHand
-        case .notAllowed: return .operationNotAllowed
-        }
+        slot.previewNSCursor
     }
 
     var body: some View {
-        VStack(spacing: 10) {
+        VStack(spacing: 7) {
             // Top bar with subtle custom-image button
             HStack {
                 Circle()
@@ -494,25 +508,25 @@ private struct CursorCardView: View {
                                 Color.clear
                             ],
                             center: .center,
-                            startRadius: 6,
-                            endRadius: 56
+                            startRadius: 5,
+                            endRadius: 48
                         )
                     )
-                    .frame(width: 108, height: 108)
+                    .frame(width: 88, height: 88)
 
                 if let image {
                     Image(nsImage: image)
                         .resizable()
                         .interpolation(.high)
                         .aspectRatio(contentMode: .fit)
-                        .frame(width: 96, height: 96)
-                        .shadow(color: Color.black.opacity(isHovered ? 0.24 : 0.14), radius: isHovered ? 12 : 7, y: isHovered ? 6 : 3)
+                        .frame(width: 78, height: 78)
+                        .shadow(color: Color.black.opacity(isHovered ? 0.24 : 0.14), radius: isHovered ? 10 : 6, y: isHovered ? 5 : 3)
                         .scaleEffect(isHovered ? 1.07 : 1.0)
                         .saturation(isSlotEnabled ? 1.0 : 0.25)
                         .opacity(isSlotEnabled ? 1.0 : 0.55)
                 }
             }
-            .frame(height: 112)
+            .frame(height: 88)
             .hoverCursor(previewCursor)
 
             // Label & switch
@@ -564,5 +578,52 @@ private struct CursorCardView: View {
         .onHover { hovering in
             isHovered = hovering
         }
+    }
+}
+
+// MARK: - Interactive Open/Closed Hand Test Pill
+
+private struct GrabTestPill: View {
+    @State private var isHovering = false
+    @State private var isPressing = false
+
+    var body: some View {
+        HStack(spacing: 5) {
+            Image(systemName: isPressing ? "hand.raised.fingers.spread.fill" : "hand.raised")
+                .font(.system(size: 11, weight: .semibold))
+            Text(isPressing ? "抓取中" : "按住抓")
+                .font(.system(size: 12, weight: .medium))
+        }
+        .foregroundStyle(isPressing ? NaiwaTheme.goldDeep : .secondary)
+        .padding(.horizontal, 11)
+        .padding(.vertical, 8)
+        .background(
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .fill(isPressing ? NaiwaTheme.gold.opacity(0.18) : Color.primary.opacity(0.06))
+        )
+        .onHover { hovering in
+            isHovering = hovering
+            if hovering {
+                (isPressing ? NSCursor.closedHand : NSCursor.openHand).push()
+            } else {
+                isPressing = false
+                NSCursor.pop()
+            }
+        }
+        .gesture(
+            DragGesture(minimumDistance: 0)
+                .onChanged { _ in
+                    if !isPressing {
+                        isPressing = true
+                        NSCursor.closedHand.set()
+                    }
+                }
+                .onEnded { _ in
+                    isPressing = false
+                    if isHovering {
+                        NSCursor.openHand.set()
+                    }
+                }
+        )
     }
 }

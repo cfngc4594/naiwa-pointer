@@ -53,6 +53,7 @@ final class CursorManager: ObservableObject {
         static let cursorSize = "naiwa.cursorSize"
         static let keepActiveOnQuit = "naiwa.keepActiveOnQuit"
         static let enabledSlots = "naiwa.enabledSlots"
+        static let knownSlots = "naiwa.knownSlots"
     }
 
     private var observers: [NSObjectProtocol] = []
@@ -67,11 +68,18 @@ final class CursorManager: ObservableObject {
             self.keepActiveOnQuit = true
         }
 
+        let allSlots = Set(CursorSlotID.allCases)
         if let rawSlots = UserDefaults.standard.stringArray(forKey: Keys.enabledSlots) {
-            self.enabledSlots = Set(rawSlots.compactMap(CursorSlotID.init(rawValue:)))
+            var restored = Set(rawSlots.compactMap(CursorSlotID.init(rawValue:)))
+            let previousKnown = Set((UserDefaults.standard.stringArray(forKey: Keys.knownSlots) ?? []).compactMap(CursorSlotID.init(rawValue:)))
+            // Automatically enable newly introduced cursor slots on upgrade
+            let newlyAdded = allSlots.subtracting(previousKnown)
+            restored.formUnion(newlyAdded)
+            self.enabledSlots = restored
         } else {
-            self.enabledSlots = Set(CursorSlotID.allCases)
+            self.enabledSlots = allSlots
         }
+        UserDefaults.standard.set(allSlots.map(\.rawValue), forKey: Keys.knownSlots)
 
         self.isNaiwaEnabled = false
 

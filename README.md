@@ -5,21 +5,39 @@
 <p align="center">
   <table>
     <tr>
-      <td align="center" width="160">
-        <img src="Sources/NaiwaPointer/Resources/Cursors/naiwa_arrow.png" width="120" alt="Arrow" /><br />
+      <td align="center" width="150">
+        <img src="Sources/NaiwaPointer/Resources/Cursors/naiwa_arrow.png" width="110" alt="Arrow" /><br />
         <sub>默认箭头</sub>
       </td>
-      <td align="center" width="160">
-        <img src="Sources/NaiwaPointer/Resources/Cursors/naiwa_ibeam.png" width="120" alt="I-Beam" /><br />
+      <td align="center" width="150">
+        <img src="Sources/NaiwaPointer/Resources/Cursors/naiwa_ibeam.png" width="110" alt="I-Beam" /><br />
         <sub>文本输入</sub>
       </td>
-      <td align="center" width="160">
-        <img src="Sources/NaiwaPointer/Resources/Cursors/naiwa_pointing.png" width="120" alt="Pointing Hand" /><br />
+      <td align="center" width="150">
+        <img src="Sources/NaiwaPointer/Resources/Cursors/naiwa_pointing.png" width="110" alt="Pointing Hand" /><br />
         <sub>链接手指</sub>
       </td>
-      <td align="center" width="160">
-        <img src="Sources/NaiwaPointer/Resources/Cursors/naiwa_notallowed.png" width="120" alt="Not Allowed" /><br />
+      <td align="center" width="150">
+        <img src="Sources/NaiwaPointer/Resources/Cursors/naiwa_notallowed.png" width="110" alt="Not Allowed" /><br />
         <sub>禁止操作</sub>
+      </td>
+    </tr>
+    <tr>
+      <td align="center" width="150">
+        <img src="Sources/NaiwaPointer/Resources/Cursors/naiwa_openhand.png" width="110" alt="Open Hand" /><br />
+        <sub>张手抓移</sub>
+      </td>
+      <td align="center" width="150">
+        <img src="Sources/NaiwaPointer/Resources/Cursors/naiwa_closedhand.png" width="110" alt="Closed Hand" /><br />
+        <sub>按住拖拽</sub>
+      </td>
+      <td align="center" width="150">
+        <img src="Sources/NaiwaPointer/Resources/Cursors/naiwa_copy.png" width="110" alt="Drag Copy" /><br />
+        <sub>拖拽复制</sub>
+      </td>
+      <td align="center" width="150">
+        <img src="Sources/NaiwaPointer/Resources/Cursors/naiwa_crosshair.png" width="110" alt="Crosshair" /><br />
+        <sub>十字准星</sub>
       </td>
     </tr>
   </table>
