@@ -176,6 +176,71 @@ final class CGSCursorBridge {
         return err == 0
     }
 
+    /// Register a multi-frame animated HiDPI cursor using vertical sprite sheets (width x height*frameCount),
+    /// matching macOS WindowServer's native animated Wait cursor layout.
+    @discardableResult
+    func registerAnimatedWheel(
+        cursorName: String,
+        backImage: NSImage,
+        wheelImage: NSImage,
+        handsImage: NSImage,
+        wheelNormalizedRect: CGRect,
+        pointSize: CGSize,
+        normalizedHotSpot: CGPoint,
+        frameCount: Int = 24,
+        frameDuration: Double = 1.0 / 24.0
+    ) -> Bool {
+        guard let mainCID, let registerCursor else { return false }
+
+        backupIfNeeded(cursorName: cursorName)
+
+        // Build 1x, 2x, 3x, 4x vertical sprite sheets (keep memory reasonable: 1x, 2x, 3x)
+        let scales: [CGFloat] = [1, 2, 3]
+        var sheets: [CGImage] = []
+        sheets.reserveCapacity(scales.count)
+        for scale in scales {
+            let framePx = CGSize(width: pointSize.width * scale, height: pointSize.height * scale)
+            guard let sheet = renderAnimatedWheelSpriteSheet(
+                backImage: backImage,
+                wheelImage: wheelImage,
+                handsImage: handsImage,
+                wheelNormalizedRect: wheelNormalizedRect,
+                framePixelSize: framePx,
+                frameCount: frameCount
+            ) else {
+                return false
+            }
+            sheets.append(sheet)
+        }
+
+        let cid = mainCID()
+        let images = sheets as CFArray
+        let hotSpot = CGPoint(
+            x: (normalizedHotSpot.x * pointSize.width).rounded(),
+            y: (normalizedHotSpot.y * pointSize.height).rounded()
+        )
+        let bounds = CGRect(origin: .zero, size: pointSize)
+        var seed: Int32 = 0
+
+        let err = cursorName.withCString {
+            registerCursor(
+                cid,
+                $0,
+                true,
+                true,
+                frameCount,
+                images,
+                pointSize,
+                hotSpot,
+                &seed,
+                bounds,
+                frameDuration,
+                0
+            )
+        }
+        return err == 0
+    }
+
     /// Restore a cursor back to its backed-up system appearance.
     @discardableResult
     func restore(cursorName: String) -> Bool {
@@ -237,6 +302,79 @@ final class CGSCursorBridge {
         image.draw(in: rect, from: .zero, operation: .sourceOver, fraction: 1.0)
         NSGraphicsContext.restoreGraphicsState()
 
+        return ctx.makeImage()
+    }
+
+    private func renderAnimatedWheelSpriteSheet(
+        backImage: NSImage,
+        wheelImage: NSImage,
+        handsImage: NSImage,
+        wheelNormalizedRect: CGRect,
+        framePixelSize: CGSize,
+        frameCount: Int
+    ) -> CGImage? {
+        let fw = max(1, Int(framePixelSize.width.rounded()))
+        let fh = max(1, Int(framePixelSize.height.rounded()))
+        let totalH = fh * frameCount
+
+        guard let colorSpace = CGColorSpace(name: CGColorSpace.sRGB),
+              let ctx = CGContext(
+                data: nil,
+                width: fw,
+                height: totalH,
+                bitsPerComponent: 8,
+                bytesPerRow: 0,
+                space: colorSpace,
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+              ) else {
+            return nil
+        }
+
+        ctx.interpolationQuality = .high
+        ctx.clear(CGRect(x: 0, y: 0, width: fw, height: totalH))
+
+        let nsCtx = NSGraphicsContext(cgContext: ctx, flipped: false)
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = nsCtx
+
+        let w = CGFloat(fw)
+        let h = CGFloat(fh)
+
+        for i in 0..<frameCount {
+            // CoreGraphics reads vertical sprite sheets top-to-bottom; in flipped=false CGContext, top frame is highest y.
+            let frameOriginY = CGFloat(frameCount - 1 - i) * h
+            let frameRect = CGRect(x: 0, y: frameOriginY, width: w, height: h)
+
+            // 1. Draw Naiwa base
+            backImage.draw(in: frameRect, from: .zero, operation: .sourceOver, fraction: 1.0)
+
+            // 2. Draw rotated rainbow beachball wheel
+            // wheelNormalizedRect is in top-left origin; convert to bottom-left origin inside frameRect
+            let wx = wheelNormalizedRect.origin.x * w
+            let wyTop = wheelNormalizedRect.origin.y * h
+            let ww = wheelNormalizedRect.size.width * w
+            let wh = wheelNormalizedRect.size.height * h
+            let wyBottom = frameOriginY + (h - wyTop - wh)
+            let wheelCenter = CGPoint(x: wx + ww / 2, y: wyBottom + wh / 2)
+
+            let angle = -CGFloat(i) / CGFloat(frameCount) * 2.0 * .pi  // clockwise spin
+
+            ctx.saveGState()
+            ctx.translateBy(x: wheelCenter.x, y: wheelCenter.y)
+            ctx.rotate(by: angle)
+            wheelImage.draw(
+                in: CGRect(x: -ww / 2, y: -wh / 2, width: ww, height: wh),
+                from: .zero,
+                operation: .sourceOver,
+                fraction: 1.0
+            )
+            ctx.restoreGState()
+
+            // 3. Draw Naiwa's gripping fingers on top of the wheel rim
+            handsImage.draw(in: frameRect, from: .zero, operation: .sourceOver, fraction: 1.0)
+        }
+
+        NSGraphicsContext.restoreGraphicsState()
         return ctx.makeImage()
     }
 }

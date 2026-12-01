@@ -179,9 +179,35 @@ final class CursorManager: ObservableObject {
 
     @discardableResult
     private func apply(slot: CursorSlotID) -> Bool {
-        guard let img = image(for: slot) else { return false }
         let scaled = CGFloat(cursorSize) * slot.sizeMultiplier
         let size = CGSize(width: scaled.rounded(), height: scaled.rounded())
+
+        // Use native 24-frame spinning rainbow wheel animation for .wait unless user imported a custom static PNG
+        if slot == .wait,
+           customImagePaths[slot] == nil,
+           let back = CursorSlotID.loadBundledImage(named: "naiwa_wait_back"),
+           let wheel = CursorSlotID.loadBundledImage(named: "naiwa_wait_wheel"),
+           let hands = CursorSlotID.loadBundledImage(named: "naiwa_wait_hands") {
+            let wheelRect = CGRect(x: 0.1494, y: 0.2100, width: 0.5078, height: 0.5078)
+            var ok = true
+            for name in slot.systemCursorNames {
+                let res = CGSCursorBridge.shared.registerAnimatedWheel(
+                    cursorName: name,
+                    backImage: back,
+                    wheelImage: wheel,
+                    handsImage: hands,
+                    wheelNormalizedRect: wheelRect,
+                    pointSize: size,
+                    normalizedHotSpot: slot.normalizedHotSpot,
+                    frameCount: 24,
+                    frameDuration: 1.0 / 24.0
+                )
+                ok = ok && res
+            }
+            return ok
+        }
+
+        guard let img = image(for: slot) else { return false }
         var ok = true
         for name in slot.systemCursorNames {
             let res = CGSCursorBridge.shared.register(

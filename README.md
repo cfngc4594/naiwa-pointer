@@ -40,12 +40,30 @@
         <sub>十字准星</sub>
       </td>
     </tr>
+    <tr>
+      <td align="center" width="150">
+        <img src="Sources/NaiwaPointer/Resources/Cursors/naiwa_wait.png" width="110" alt="Wait" /><br />
+        <sub>彩虹加载（动态）</sub>
+      </td>
+      <td align="center" width="150">
+        <img src="Sources/NaiwaPointer/Resources/Cursors/naiwa_resize_lr.png" width="110" alt="Resize Left-Right" /><br />
+        <sub>左右缩放</sub>
+      </td>
+      <td align="center" width="150">
+        <img src="Sources/NaiwaPointer/Resources/Cursors/naiwa_resize_ud.png" width="110" alt="Resize Up-Down" /><br />
+        <sub>上下缩放</sub>
+      </td>
+      <td align="center" width="150">
+        <img src="Sources/NaiwaPointer/Resources/Cursors/naiwa_zoomin.png" width="110" alt="Zoom In" /><br />
+        <sub>放大镜</sub>
+      </td>
+    </tr>
   </table>
 </p>
 
 ## 运行
 
-需要 macOS 14+（已适配 macOS 26 Tahoe）。
+需要 macOS 14+（已适配 macOS 26 Tahoe，内置 1024px 超清母版与 4 档 Retina 倍率注册）。
 
 ```bash
 ./scripts/build_app.sh

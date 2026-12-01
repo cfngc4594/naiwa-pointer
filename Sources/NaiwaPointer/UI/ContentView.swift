@@ -33,17 +33,20 @@ struct ContentView: View {
             .ignoresSafeArea()
             .animation(.easeInOut(duration: 0.45), value: manager.isNaiwaEnabled)
 
-            VStack(spacing: 16) {
+            VStack(spacing: 14) {
                 heroHeader
                 controlsBar
-                cursorGrid
+                ScrollView(.vertical, showsIndicators: false) {
+                    cursorGrid
+                        .padding(.vertical, 2)
+                }
                 playgroundBar
             }
             .padding(.horizontal, 22)
             .padding(.top, 10)
-            .padding(.bottom, 20)
+            .padding(.bottom, 18)
         }
-        .frame(minWidth: 780, idealWidth: 820, maxWidth: 940, minHeight: 710, idealHeight: 740, maxHeight: 820)
+        .frame(minWidth: 780, idealWidth: 830, maxWidth: 960, minHeight: 720, idealHeight: 790, maxHeight: 920)
         .onAppear {
             withAnimation(.easeInOut(duration: 2.2).repeatForever(autoreverses: true)) {
                 floatOffset = -5
@@ -315,7 +318,7 @@ struct ContentView: View {
 
                 Spacer()
 
-                Text("将鼠标移到任意卡片或下方控件上，立即体验全部 8 种奶蛙光标")
+                Text("将鼠标移到任意卡片或下方控件上，立即体验全部 12 种奶蛙光标")
                     .font(.system(size: 11))
                     .foregroundStyle(.tertiary)
             }
@@ -472,10 +475,22 @@ private struct CursorCardView: View {
     var body: some View {
         VStack(spacing: 7) {
             // Top bar with subtle custom-image button
-            HStack {
+            HStack(spacing: 6) {
                 Circle()
                     .fill(isActive ? NaiwaTheme.gold : Color.secondary.opacity(0.28))
                     .frame(width: 7, height: 7)
+
+                if slot.isAnimated {
+                    Text("动态")
+                        .font(.system(size: 9.5, weight: .bold))
+                        .foregroundStyle(NaiwaTheme.goldDeep)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .background(
+                            Capsule(style: .continuous)
+                                .fill(NaiwaTheme.gold.opacity(0.18))
+                        )
+                }
 
                 Spacer()
 

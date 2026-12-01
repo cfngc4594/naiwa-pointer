@@ -10,6 +10,10 @@ enum CursorSlotID: String, CaseIterable, Identifiable, Codable {
     case closedHand
     case copy
     case crosshair
+    case wait
+    case resizeLR
+    case resizeUD
+    case zoomIn
 
     var id: String { rawValue }
 
@@ -23,6 +27,10 @@ enum CursorSlotID: String, CaseIterable, Identifiable, Codable {
         case .closedHand: return "按住拖拽"
         case .copy: return "拖拽复制"
         case .crosshair: return "十字准星"
+        case .wait: return "彩虹加载"
+        case .resizeLR: return "左右缩放"
+        case .resizeUD: return "上下缩放"
+        case .zoomIn: return "放大镜"
         }
     }
 
@@ -36,7 +44,15 @@ enum CursorSlotID: String, CaseIterable, Identifiable, Codable {
         case .closedHand: return "Closed Hand · 拖动中"
         case .copy: return "Drag Copy · Option 复制"
         case .crosshair: return "Crosshair · 精准选区"
+        case .wait: return "Wait · 24帧动态转圈"
+        case .resizeLR: return "Resize ↔ · 水平调节"
+        case .resizeUD: return "Resize ↕ · 垂直调节"
+        case .zoomIn: return "Zoom In · 放大预览"
         }
+    }
+
+    var isAnimated: Bool {
+        self == .wait
     }
 
     var resourceName: String {
@@ -49,6 +65,10 @@ enum CursorSlotID: String, CaseIterable, Identifiable, Codable {
         case .closedHand: return "naiwa_closedhand"
         case .copy: return "naiwa_copy"
         case .crosshair: return "naiwa_crosshair"
+        case .wait: return "naiwa_wait"
+        case .resizeLR: return "naiwa_resize_lr"
+        case .resizeUD: return "naiwa_resize_ud"
+        case .zoomIn: return "naiwa_zoomin"
         }
     }
 
@@ -71,6 +91,14 @@ enum CursorSlotID: String, CaseIterable, Identifiable, Codable {
             return ["com.apple.cursor.5"]
         case .crosshair:
             return ["com.apple.cursor.20"]
+        case .wait:
+            return ["com.apple.coregraphics.Wait"]
+        case .resizeLR:
+            return ["com.apple.cursor.19", "com.apple.cursor.28"]
+        case .resizeUD:
+            return ["com.apple.cursor.23", "com.apple.cursor.32"]
+        case .zoomIn:
+            return ["com.apple.cursor.42"]
         }
     }
 
@@ -93,16 +121,16 @@ enum CursorSlotID: String, CaseIterable, Identifiable, Codable {
             return CGPoint(x: 0.155, y: 0.085)
         case .crosshair:
             return CGPoint(x: 0.345, y: 0.375)
+        case .wait, .resizeLR, .resizeUD, .zoomIn:
+            return CGPoint(x: 0.403, y: 0.464)
         }
     }
 
     /// Relative size multiplier so each cursor feels balanced visually.
     var sizeMultiplier: CGFloat {
         switch self {
-        case .arrow, .copy: return 1.00
-        case .ibeam, .notAllowed: return 0.96
-        case .pointing, .openHand, .closedHand: return 1.00
-        case .crosshair: return 0.96
+        case .arrow, .copy, .pointing, .openHand, .closedHand: return 1.00
+        case .ibeam, .notAllowed, .crosshair, .wait, .resizeLR, .resizeUD, .zoomIn: return 0.96
         }
     }
 
@@ -116,25 +144,37 @@ enum CursorSlotID: String, CaseIterable, Identifiable, Codable {
         case .closedHand: return .closedHand
         case .copy: return .dragCopy
         case .crosshair: return .crosshair
+        case .wait: return .arrow
+        case .resizeLR: return .resizeLeftRight
+        case .resizeUD: return .resizeUpDown
+        case .zoomIn:
+            if #available(macOS 15.0, *) {
+                return .zoomIn
+            }
+            return .arrow
         }
     }
 
-    func bundledImage() -> NSImage? {
+    static func loadBundledImage(named name: String) -> NSImage? {
         #if SWIFT_PACKAGE
-        if let url = Bundle.module.url(forResource: resourceName, withExtension: "png") {
+        if let url = Bundle.module.url(forResource: name, withExtension: "png") {
             return NSImage(contentsOf: url)
         }
-        if let url = Bundle.module.url(forResource: resourceName, withExtension: "png", subdirectory: "Cursors") {
+        if let url = Bundle.module.url(forResource: name, withExtension: "png", subdirectory: "Cursors") {
             return NSImage(contentsOf: url)
         }
         #endif
-        if let url = Bundle.main.url(forResource: resourceName, withExtension: "png", subdirectory: "Cursors") {
+        if let url = Bundle.main.url(forResource: name, withExtension: "png", subdirectory: "Cursors") {
             return NSImage(contentsOf: url)
         }
-        if let url = Bundle.main.url(forResource: resourceName, withExtension: "png") {
+        if let url = Bundle.main.url(forResource: name, withExtension: "png") {
             return NSImage(contentsOf: url)
         }
         return nil
+    }
+
+    func bundledImage() -> NSImage? {
+        Self.loadBundledImage(named: resourceName)
     }
 }
 
