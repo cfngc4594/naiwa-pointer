@@ -141,7 +141,7 @@ struct ContentView: View {
                     }
                 }
                 .frame(width: 50, height: 50)
-                .hoverCursor(slot.previewNSCursor)
+                .hoverSlotCursor(slot)
 
                 VStack(alignment: .leading, spacing: 3) {
                     Text(slot.title)
@@ -384,7 +384,7 @@ private struct CursorTile: View {
             .animation(.easeOut(duration: 0.15), value: isHovered)
         }
         .buttonStyle(.plain)
-        .hoverCursor(slot.previewNSCursor)
+        .hoverSlotCursor(slot)
         .onHover { hovering in
             isHovered = hovering
         }

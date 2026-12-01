@@ -27,9 +27,9 @@ struct VisualEffectBackground: NSViewRepresentable {
     }
 }
 
-/// Pushes a specific system NSCursor while hovering over a view so users can immediately test each state.
-struct HoverCursorModifier: ViewModifier {
-    let cursor: NSCursor
+/// Displays the exact system cursor (including live animated Wait via CGS) while hovering over a view.
+struct HoverSlotCursorModifier: ViewModifier {
+    let slot: CursorSlotID
     @State private var isHovering = false
 
     func body(content: Content) -> some View {
@@ -37,23 +37,35 @@ struct HoverCursorModifier: ViewModifier {
             .onHover { hovering in
                 if hovering && !isHovering {
                     isHovering = true
-                    cursor.push()
+                    if slot == .wait {
+                        CGSCursorBridge.shared.setActiveRegisteredCursor(named: "com.apple.coregraphics.Wait")
+                    } else {
+                        slot.previewNSCursor.push()
+                    }
                 } else if !hovering && isHovering {
                     isHovering = false
-                    NSCursor.pop()
+                    if slot == .wait {
+                        NSCursor.arrow.set()
+                    } else {
+                        NSCursor.pop()
+                    }
                 }
             }
             .onDisappear {
                 if isHovering {
                     isHovering = false
-                    NSCursor.pop()
+                    if slot == .wait {
+                        NSCursor.arrow.set()
+                    } else {
+                        NSCursor.pop()
+                    }
                 }
             }
     }
 }
 
 extension View {
-    func hoverCursor(_ cursor: NSCursor) -> some View {
-        modifier(HoverCursorModifier(cursor: cursor))
+    func hoverSlotCursor(_ slot: CursorSlotID) -> some View {
+        modifier(HoverSlotCursorModifier(slot: slot))
     }
 }

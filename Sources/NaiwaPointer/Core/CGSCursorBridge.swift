@@ -47,11 +47,17 @@ final class CGSCursorBridge {
         UnsafeMutablePointer<Double>,
         UnsafeMutablePointer<Unmanaged<CFArray>?>
     ) -> Int32
+    private typealias SetRegisteredCursorFn = @convention(c) (
+        Int32,
+        UnsafePointer<CChar>,
+        UnsafeMutablePointer<Int32>
+    ) -> Int32
 
     private let mainCID: MainCIDFn?
     private let registerCursor: RegisterCursorFn?
     private let removeCursor: RemoveCursorFn?
     private let copyCursor: CopyCursorFn?
+    private let setRegisteredCursorFn: SetRegisteredCursorFn?
 
     private var backups: [String: SystemCursorBackup] = [:]
 
@@ -77,12 +83,26 @@ final class CGSCursorBridge {
             if let sym = dlsym(h, "CGSCopyRegisteredCursorImages") {
                 copyCursor = unsafeBitCast(sym, to: CopyCursorFn.self)
             } else { copyCursor = nil }
+
+            if let sym = dlsym(h, "CGSSetRegisteredCursor") {
+                setRegisteredCursorFn = unsafeBitCast(sym, to: SetRegisteredCursorFn.self)
+            } else { setRegisteredCursorFn = nil }
         } else {
             mainCID = nil
             registerCursor = nil
             removeCursor = nil
             copyCursor = nil
+            setRegisteredCursorFn = nil
         }
+    }
+
+    /// Immediately display a registered system cursor (e.g. "com.apple.coregraphics.Wait") for live hover preview.
+    @discardableResult
+    func setActiveRegisteredCursor(named cursorName: String) -> Bool {
+        guard let mainCID, let setRegisteredCursorFn else { return false }
+        var seed: Int32 = 0
+        let err = cursorName.withCString { setRegisteredCursorFn(mainCID(), $0, &seed) }
+        return err == 0
     }
 
     /// Back up the original system cursor images before first modification.
