@@ -1,0 +1,228 @@
+import Foundation
+import AppKit
+import Combine
+
+@MainActor
+final class CursorManager: ObservableObject {
+    static let shared = CursorManager()
+
+    @Published var isNaiwaEnabled: Bool {
+        didSet {
+            UserDefaults.standard.set(isNaiwaEnabled, forKey: Keys.isEnabled)
+            if isNaiwaEnabled {
+                applyAllEnabledCursors()
+            } else {
+                restoreAllSystemCursors()
+            }
+        }
+    }
+
+    @Published var cursorSize: Double {
+        didSet {
+            UserDefaults.standard.set(cursorSize, forKey: Keys.cursorSize)
+            if isNaiwaEnabled {
+                applyAllEnabledCursors()
+            }
+        }
+    }
+
+    @Published var keepActiveOnQuit: Bool {
+        didSet {
+            UserDefaults.standard.set(keepActiveOnQuit, forKey: Keys.keepActiveOnQuit)
+        }
+    }
+
+    @Published var enabledSlots: Set<CursorSlotID> {
+        didSet {
+            let raw = enabledSlots.map(\.rawValue)
+            UserDefaults.standard.set(raw, forKey: Keys.enabledSlots)
+            if isNaiwaEnabled {
+                syncSlotStates()
+            }
+        }
+    }
+
+    /// Optional user-imported custom PNG paths per slot.
+    @Published var customImagePaths: [CursorSlotID: String] = [:]
+
+    @Published var statusMessage: String = "准备就绪"
+    @Published var lastAppliedDate: Date?
+
+    private enum Keys {
+        static let isEnabled = "naiwa.isEnabled"
+        static let cursorSize = "naiwa.cursorSize"
+        static let keepActiveOnQuit = "naiwa.keepActiveOnQuit"
+        static let enabledSlots = "naiwa.enabledSlots"
+    }
+
+    private var observers: [NSObjectProtocol] = []
+
+    private init() {
+        let savedSize = UserDefaults.standard.double(forKey: Keys.cursorSize)
+        self.cursorSize = savedSize > 0 ? savedSize : CursorSizePreset.standard.size
+
+        if UserDefaults.standard.object(forKey: Keys.keepActiveOnQuit) != nil {
+            self.keepActiveOnQuit = UserDefaults.standard.bool(forKey: Keys.keepActiveOnQuit)
+        } else {
+            self.keepActiveOnQuit = true
+        }
+
+        if let rawSlots = UserDefaults.standard.stringArray(forKey: Keys.enabledSlots) {
+            self.enabledSlots = Set(rawSlots.compactMap(CursorSlotID.init(rawValue:)))
+        } else {
+            self.enabledSlots = Set(CursorSlotID.allCases)
+        }
+
+        self.isNaiwaEnabled = false
+
+        // Pre-backup all system cursors on launch while they are still pristine
+        for slot in CursorSlotID.allCases {
+            for name in slot.systemCursorNames {
+                CGSCursorBridge.shared.backupIfNeeded(cursorName: name)
+            }
+        }
+
+        setupSystemObservers()
+
+        // Restore previous enabled state if user left it active
+        if UserDefaults.standard.bool(forKey: Keys.isEnabled) {
+            self.isNaiwaEnabled = true
+        }
+    }
+
+    private func setupSystemObservers() {
+        let wsCenter = NSWorkspace.shared.notificationCenter
+        let wakeObs = wsCenter.addObserver(
+            forName: NSWorkspace.didWakeNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor in
+                guard let self, self.isNaiwaEnabled else { return }
+                try? await Task.sleep(for: .milliseconds(600))
+                self.applyAllEnabledCursors()
+            }
+        }
+
+        let screenObs = NotificationCenter.default.addObserver(
+            forName: NSApplication.didChangeScreenParametersNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor in
+                guard let self, self.isNaiwaEnabled else { return }
+                try? await Task.sleep(for: .milliseconds(300))
+                self.applyAllEnabledCursors()
+            }
+        }
+
+        observers = [wakeObs, screenObs]
+    }
+
+    func image(for slot: CursorSlotID) -> NSImage? {
+        if let path = customImagePaths[slot], let img = NSImage(contentsOfFile: path) {
+            return img
+        }
+        return slot.bundledImage()
+    }
+
+    func isSlotEnabled(_ slot: CursorSlotID) -> Bool {
+        enabledSlots.contains(slot)
+    }
+
+    func toggleSlot(_ slot: CursorSlotID) {
+        if enabledSlots.contains(slot) {
+            enabledSlots.remove(slot)
+        } else {
+            enabledSlots.insert(slot)
+        }
+    }
+
+    func toggleMaster() {
+        isNaiwaEnabled.toggle()
+    }
+
+    func applyAllEnabledCursors() {
+        guard CGSCursorBridge.shared.isAvailable else {
+            statusMessage = "无法加载 CoreGraphics 光标接口"
+            return
+        }
+
+        var appliedCount = 0
+        for slot in CursorSlotID.allCases {
+            if enabledSlots.contains(slot) {
+                if apply(slot: slot) {
+                    appliedCount += 1
+                }
+            } else {
+                restore(slot: slot)
+            }
+        }
+
+        // Nudge active arrow cursor so the change is visible immediately
+        NSCursor.arrow.set()
+        lastAppliedDate = Date()
+        statusMessage = "已应用 \(appliedCount) 组奶蛙光标"
+    }
+
+    private func syncSlotStates() {
+        applyAllEnabledCursors()
+    }
+
+    @discardableResult
+    private func apply(slot: CursorSlotID) -> Bool {
+        guard let img = image(for: slot) else { return false }
+        let scaled = CGFloat(cursorSize) * slot.sizeMultiplier
+        let size = CGSize(width: scaled.rounded(), height: scaled.rounded())
+        var ok = true
+        for name in slot.systemCursorNames {
+            let res = CGSCursorBridge.shared.register(
+                cursorName: name,
+                sourceImage: img,
+                pointSize: size,
+                normalizedHotSpot: slot.normalizedHotSpot
+            )
+            ok = ok && res
+        }
+        return ok
+    }
+
+    private func restore(slot: CursorSlotID) {
+        for name in slot.systemCursorNames {
+            CGSCursorBridge.shared.restore(cursorName: name)
+        }
+    }
+
+    func restoreAllSystemCursors() {
+        for slot in CursorSlotID.allCases {
+            restore(slot: slot)
+        }
+        NSCursor.arrow.set()
+        statusMessage = "已恢复系统默认光标"
+    }
+
+    func importCustomImage(for slot: CursorSlotID, from url: URL) {
+        guard NSImage(contentsOf: url) != nil else { return }
+        customImagePaths[slot] = url.path
+        if isNaiwaEnabled && enabledSlots.contains(slot) {
+            apply(slot: slot)
+            NSCursor.arrow.set()
+        }
+        statusMessage = "已更新「\(slot.title)」自定义图片"
+    }
+
+    func resetCustomImage(for slot: CursorSlotID) {
+        customImagePaths.removeValue(forKey: slot)
+        if isNaiwaEnabled && enabledSlots.contains(slot) {
+            apply(slot: slot)
+            NSCursor.arrow.set()
+        }
+        statusMessage = "已恢复「\(slot.title)」奶蛙原图"
+    }
+
+    func handleAppTermination() {
+        if !keepActiveOnQuit && isNaiwaEnabled {
+            restoreAllSystemCursors()
+        }
+    }
+}
