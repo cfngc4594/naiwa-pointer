@@ -14,71 +14,47 @@ struct ContentView: View {
             VisualEffectBackground(material: .underWindowBackground, blendingMode: .behindWindow)
                 .ignoresSafeArea()
 
-            VStack(spacing: 0) {
-                topBar
+            HStack(spacing: 0) {
+                // Left: Sidebar inspector (clears traffic lights at top)
+                inspectorPane
+                    .frame(width: 248)
+                    .frame(maxHeight: .infinity)
+                    .background(Color.primary.opacity(0.025))
+
                 Divider().opacity(0.6)
 
-                HStack(spacing: 0) {
-                    // Left: Clean 3x4 cursor grid
+                // Right: Top-right master switch + pure 3x4 cursor grid
+                VStack(spacing: 0) {
+                    HStack(spacing: 8) {
+                        Spacer()
+                        Circle()
+                            .fill(manager.isNaiwaEnabled ? NaiwaTheme.mint : Color.secondary.opacity(0.35))
+                            .frame(width: 6, height: 6)
+                        Text(manager.isNaiwaEnabled ? "已开启" : "系统默认")
+                            .font(.system(size: 11.5))
+                            .foregroundStyle(.secondary)
+                        Toggle("", isOn: $manager.isNaiwaEnabled)
+                            .labelsHidden()
+                            .toggleStyle(.switch)
+                            .controlSize(.small)
+                            .tint(NaiwaTheme.gold)
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.top, 10)
+                    .padding(.bottom, 6)
+
                     cursorGridPane
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
-
-                    Divider().opacity(0.6)
-
-                    // Right: Direct-manipulation inspector
-                    inspectorPane
-                        .frame(width: 248)
-                        .frame(maxHeight: .infinity)
-                        .background(Color.primary.opacity(0.02))
                 }
             }
         }
-        .frame(width: 780, height: 540)
+        .frame(width: 770, height: 470)
     }
 
-    // MARK: - Top Bar
-
-    private var topBar: some View {
-        HStack(spacing: 12) {
-            Spacer().frame(width: 64) // Room for macOS traffic lights
-
-            Text("奶蛙光标")
-                .font(.system(size: 14, weight: .semibold))
-
-            Circle()
-                .fill(manager.isNaiwaEnabled ? NaiwaTheme.mint : Color.secondary.opacity(0.35))
-                .frame(width: 7, height: 7)
-
-            Text(manager.isNaiwaEnabled ? "已开启" : "系统默认")
-                .font(.system(size: 12))
-                .foregroundStyle(.secondary)
-
-            Spacer()
-
-            Toggle("", isOn: $manager.isNaiwaEnabled)
-                .labelsHidden()
-                .toggleStyle(.switch)
-                .controlSize(.small)
-                .tint(NaiwaTheme.gold)
-        }
-        .padding(.horizontal, 16)
-        .frame(height: 44)
-    }
-
-    // MARK: - Left Grid Pane (3x4)
+    // MARK: - Right Grid Pane (3x4)
 
     private var cursorGridPane: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Text("全部光标")
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(.secondary)
-                Spacer()
-                Text("点选调整单个光标，悬停可预览")
-                    .font(.system(size: 11))
-                    .foregroundStyle(.tertiary)
-            }
-
+        VStack(spacing: 0) {
             LazyVGrid(columns: gridColumns, spacing: 10) {
                 ForEach(CursorSlotID.allCases) { slot in
                     CursorTile(
@@ -96,13 +72,15 @@ struct ContentView: View {
 
             Spacer(minLength: 0)
         }
-        .padding(16)
+        .padding(.horizontal, 16)
+        .padding(.top, 4)
+        .padding(.bottom, 16)
     }
 
-    // MARK: - Right Inspector Pane
+    // MARK: - Left Sidebar Inspector Pane
 
     private var inspectorPane: some View {
-        VStack(alignment: .leading, spacing: 16) {
+        VStack(alignment: .leading, spacing: 14) {
             // Section 1: Selected Cursor (direct 1-click editing)
             selectedCursorSection
 
@@ -113,7 +91,9 @@ struct ContentView: View {
 
             Spacer(minLength: 0)
         }
-        .padding(16)
+        .padding(.horizontal, 16)
+        .padding(.top, 36) // Clean clearance below macOS traffic lights
+        .padding(.bottom, 16)
     }
 
     private var selectedCursorSection: some View {
