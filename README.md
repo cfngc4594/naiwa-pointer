@@ -47,7 +47,7 @@
       </td>
       <td align="center" width="150">
         <img src="docs/grid_wait.png" width="104" alt="Wait" /><br />
-        <sub>彩虹加载（动态）· 奶白</sub>
+        <sub>彩虹加载 · 奶白</sub>
       </td>
       <td align="center" width="150">
         <img src="docs/grid_zoomin.png" width="104" alt="Zoom In" /><br />
