@@ -107,22 +107,15 @@ struct ContentView: View {
                     }
                 }
             } label: {
-                HStack(spacing: 5) {
-                    if isOn {
-                        Circle()
-                            .fill(NaiwaTheme.mint)
-                            .frame(width: 5.5, height: 5.5)
-                    }
-                    Text("奶蛙光标")
-                        .font(.system(size: 11, weight: isOn ? .semibold : .regular))
-                        .foregroundStyle(isOn ? .primary : .secondary)
-                }
-                .padding(.horizontal, 10)
-                .frame(height: 22)
-                .background(
-                    Capsule(style: .continuous)
-                        .fill(isOn ? activeFill : Color.clear)
-                )
+                Text("奶蛙光标")
+                    .font(.system(size: 11, weight: isOn ? .semibold : .regular))
+                    .foregroundStyle(isOn ? .primary : .secondary)
+                    .padding(.horizontal, 10)
+                    .frame(height: 22)
+                    .background(
+                        Capsule(style: .continuous)
+                            .fill(isOn ? activeFill : Color.clear)
+                    )
             }
             .buttonStyle(.plain)
         }
@@ -315,9 +308,7 @@ struct ContentView: View {
                     CursorTile(
                         slot: slot,
                         image: manager.image(for: slot),
-                        isSelected: selectedSlot == slot,
-                        isEnabled: manager.isSlotEnabled(slot),
-                        overrideColor: manager.slotColorOverrides[slot]
+                        isSelected: selectedSlot == slot
                     ) {
                         withAnimation(.easeOut(duration: 0.16)) {
                             selectedSlot = slot
@@ -337,15 +328,11 @@ private struct CursorTile: View, Equatable {
     let slot: CursorSlotID
     let image: NSImage?
     let isSelected: Bool
-    let isEnabled: Bool
-    let overrideColor: NaiwaColorPreset?
     let onSelect: () -> Void
 
     static func == (lhs: CursorTile, rhs: CursorTile) -> Bool {
         lhs.slot == rhs.slot &&
         lhs.isSelected == rhs.isSelected &&
-        lhs.isEnabled == rhs.isEnabled &&
-        lhs.overrideColor == rhs.overrideColor &&
         lhs.image === rhs.image
     }
 
@@ -355,42 +342,29 @@ private struct CursorTile: View, Equatable {
     var body: some View {
         Button(action: onSelect) {
             VStack(spacing: 6) {
-                ZStack(alignment: .topTrailing) {
-                    Group {
-                        if let image {
-                            Image(nsImage: image)
-                                .resizable()
-                                .interpolation(.high)
-                                .aspectRatio(contentMode: .fit)
-                                .frame(width: 64, height: 64)
-                                .shadow(
-                                    color: Color.black.opacity(isSelected ? 0.24 : (isHovered ? 0.18 : 0.10)),
-                                    radius: isSelected ? 7 : 4,
-                                    y: isSelected ? 4 : 2
-                                )
-                                .scaleEffect(isHovered ? 1.04 : 1.0)
-                                .saturation(isEnabled ? 1.0 : 0.12)
-                                .opacity(isEnabled ? 1.0 : 0.34)
-                        } else {
-                            Color.clear.frame(width: 64, height: 64)
-                        }
-                    }
-                    .frame(maxWidth: .infinity)
-                    .padding(.top, 4)
-
-                    if let overrideColor {
-                        let rgb = overrideColor.swatchRGB
-                        Circle()
-                            .fill(Color(red: rgb.0, green: rgb.1, blue: rgb.2))
-                            .frame(width: 6, height: 6)
-                            .padding(.top, 2)
-                            .padding(.trailing, 2)
+                Group {
+                    if let image {
+                        Image(nsImage: image)
+                            .resizable()
+                            .interpolation(.high)
+                            .aspectRatio(contentMode: .fit)
+                            .frame(width: 64, height: 64)
+                            .shadow(
+                                color: Color.black.opacity(isSelected ? 0.24 : (isHovered ? 0.18 : 0.10)),
+                                radius: isSelected ? 7 : 4,
+                                y: isSelected ? 4 : 2
+                            )
+                            .scaleEffect(isHovered ? 1.04 : 1.0)
+                    } else {
+                        Color.clear.frame(width: 64, height: 64)
                     }
                 }
+                .frame(maxWidth: .infinity)
+                .padding(.top, 4)
 
                 Text(slot.title)
                     .font(.system(size: 11.5, weight: isSelected ? .medium : .regular))
-                    .foregroundStyle(isEnabled ? (isSelected ? .primary : .secondary) : .tertiary)
+                    .foregroundStyle(isSelected ? .primary : .secondary)
                     .lineLimit(1)
             }
             .padding(.horizontal, 8)
