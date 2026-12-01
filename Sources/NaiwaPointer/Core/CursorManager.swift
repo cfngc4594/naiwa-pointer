@@ -322,6 +322,7 @@ final class CursorManager: ObservableObject {
 
     func restoreAllSystemCursors() {
         debounceTask?.cancel()
+        CGSCursorBridge.shared.unregisterAllHIServicesCursors()
         for slot in CursorSlotID.allCases {
             restore(slot: slot)
         }

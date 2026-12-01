@@ -52,14 +52,23 @@ final class CGSCursorBridge {
         UnsafePointer<CChar>,
         UnsafeMutablePointer<Int32>
     ) -> Int32
+    private typealias UnregisterAllFn = @convention(c) (Int32) -> Int32
 
     private let mainCID: MainCIDFn?
     private let registerCursor: RegisterCursorFn?
     private let removeCursor: RemoveCursorFn?
     private let copyCursor: CopyCursorFn?
     private let setRegisteredCursorFn: SetRegisteredCursorFn?
+    private let unregisterAllHIServices: UnregisterAllFn?
 
     private var backups: [String: SystemCursorBackup] = [:]
+
+    private let backupDir: URL = {
+        let appSup = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
+        let dir = appSup.appendingPathComponent("NaiwaPointer/FactoryBackup", isDirectory: true)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        return dir
+    }()
 
     var isAvailable: Bool {
         mainCID != nil && registerCursor != nil && removeCursor != nil && copyCursor != nil
@@ -94,6 +103,15 @@ final class CGSCursorBridge {
             copyCursor = nil
             setRegisteredCursorFn = nil
         }
+
+        let hiHandle = dlopen("/System/Library/Frameworks/ApplicationServices.framework/Frameworks/HIServices.framework/HIServices", RTLD_LAZY)
+        if let hi = hiHandle, let sym = dlsym(hi, "CoreCursorUnregisterAll") {
+            unregisterAllHIServices = unsafeBitCast(sym, to: UnregisterAllFn.self)
+        } else {
+            unregisterAllHIServices = nil
+        }
+
+        loadPersistedBackups()
     }
 
     /// Immediately display a registered system cursor (e.g. "com.apple.coregraphics.Wait") for live hover preview.
@@ -106,6 +124,7 @@ final class CGSCursorBridge {
     }
 
     /// Back up the original system cursor images before first modification.
+    /// Guards against backing up an already-modified Naiwa cursor (size > 34pt) across app restarts.
     func backupIfNeeded(cursorName: String) {
         guard backups[cursorName] == nil,
               let mainCID, let copyCursor else { return }
@@ -122,6 +141,11 @@ final class CGSCursorBridge {
         }
         guard err == 0, let cfArray = arrayUnmanaged?.takeRetainedValue() else { return }
 
+        // Only accept genuine macOS factory cursors (factory Arrow/IBeam/Wait are <= 32pt wide)
+        if cursorName.hasPrefix("com.apple.coregraphics."), size.width > 34 {
+            return
+        }
+
         let count = CFArrayGetCount(cfArray)
         var imgs: [CGImage] = []
         imgs.reserveCapacity(count)
@@ -133,7 +157,7 @@ final class CGSCursorBridge {
         }
         guard !imgs.isEmpty else { return }
 
-        backups[cursorName] = SystemCursorBackup(
+        let backup = SystemCursorBackup(
             name: cursorName,
             size: size,
             hotSpot: hot,
@@ -141,6 +165,80 @@ final class CGSCursorBridge {
             frameDuration: frameDuration,
             images: imgs
         )
+        backups[cursorName] = backup
+        if cursorName.hasPrefix("com.apple.coregraphics.") {
+            persistBackupToDisk(backup)
+        }
+    }
+
+    private struct BackupMetadata: Codable {
+        let name: String
+        let width: Double
+        let height: Double
+        let hotX: Double
+        let hotY: Double
+        let frameCount: Int
+        let frameDuration: Double
+        let imageCount: Int
+    }
+
+    private func persistBackupToDisk(_ backup: SystemCursorBackup) {
+        let safeName = backup.name.replacingOccurrences(of: "/", with: "_")
+        let metaURL = backupDir.appendingPathComponent("\(safeName).json")
+        if FileManager.default.fileExists(atPath: metaURL.path) { return }
+
+        let meta = BackupMetadata(
+            name: backup.name,
+            width: backup.size.width,
+            height: backup.size.height,
+            hotX: backup.hotSpot.x,
+            hotY: backup.hotSpot.y,
+            frameCount: backup.frameCount,
+            frameDuration: backup.frameDuration,
+            imageCount: backup.images.count
+        )
+        guard let data = try? JSONEncoder().encode(meta) else { return }
+        try? data.write(to: metaURL)
+
+        for (idx, cgImg) in backup.images.enumerated() {
+            let pngURL = backupDir.appendingPathComponent("\(safeName)_\(idx).png")
+            let rep = NSBitmapImageRep(cgImage: cgImg)
+            if let png = rep.representation(using: .png, properties: [:]) {
+                try? png.write(to: pngURL)
+            }
+        }
+    }
+
+    private func loadPersistedBackups() {
+        guard let files = try? FileManager.default.contentsOfDirectory(at: backupDir, includingPropertiesForKeys: nil) else { return }
+        for url in files where url.pathExtension == "json" {
+            guard let data = try? Data(contentsOf: url),
+                  let meta = try? JSONDecoder().decode(BackupMetadata.self, from: data) else { continue }
+            let safeName = meta.name.replacingOccurrences(of: "/", with: "_")
+            var imgs: [CGImage] = []
+            for idx in 0..<meta.imageCount {
+                let pngURL = backupDir.appendingPathComponent("\(safeName)_\(idx).png")
+                if let nsImg = NSImage(contentsOf: pngURL),
+                   let cgImg = nsImg.cgImage(forProposedRect: nil, context: nil, hints: nil) {
+                    imgs.append(cgImg)
+                }
+            }
+            if imgs.count == meta.imageCount {
+                backups[meta.name] = SystemCursorBackup(
+                    name: meta.name,
+                    size: CGSize(width: meta.width, height: meta.height),
+                    hotSpot: CGPoint(x: meta.hotX, y: meta.hotY),
+                    frameCount: meta.frameCount,
+                    frameDuration: meta.frameDuration,
+                    images: imgs
+                )
+            }
+        }
+    }
+
+    func unregisterAllHIServicesCursors() {
+        guard let mainCID, let unregisterAllHIServices else { return }
+        _ = unregisterAllHIServices(mainCID())
     }
 
     /// Register a HiDPI custom cursor image globally for the given CoreGraphics cursor key.
