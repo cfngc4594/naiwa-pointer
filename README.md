@@ -11,15 +11,15 @@
       </td>
       <td align="center" width="150">
         <img src="docs/grid_ibeam.png" width="104" alt="I-Beam" /><br />
-        <sub>文本输入 · 冰蓝</sub>
+        <sub>文本输入 · 海盐</sub>
       </td>
       <td align="center" width="150">
         <img src="docs/grid_pointing.png" width="104" alt="Pointing Hand" /><br />
-        <sub>链接手指 · 蜜桃</sub>
+        <sub>链接手指 · 樱粉</sub>
       </td>
       <td align="center" width="150">
         <img src="docs/grid_notallowed.png" width="104" alt="Not Allowed" /><br />
-        <sub>禁止操作 · 黑曜</sub>
+        <sub>禁止操作 · 炭灰</sub>
       </td>
     </tr>
     <tr>
@@ -29,11 +29,11 @@
       </td>
       <td align="center" width="150">
         <img src="docs/grid_closedhand.png" width="104" alt="Closed Hand" /><br />
-        <sub>按住拖拽 · 芋泥</sub>
+        <sub>按住拖拽 · 香芋</sub>
       </td>
       <td align="center" width="150">
         <img src="docs/grid_copy.png" width="104" alt="Drag Copy" /><br />
-        <sub>拖拽复制 · 西柚</sub>
+        <sub>拖拽复制 · 橘子</sub>
       </td>
       <td align="center" width="150">
         <img src="docs/grid_alias.png" width="104" alt="Make Alias" /><br />
@@ -43,33 +43,33 @@
     <tr>
       <td align="center" width="150">
         <img src="docs/grid_crosshair.png" width="104" alt="Crosshair" /><br />
-        <sub>十字准星 · 薄荷</sub>
+        <sub>十字准星 · 丹宁</sub>
       </td>
       <td align="center" width="150">
         <img src="docs/grid_wait.png" width="104" alt="Wait" /><br />
-        <sub>彩虹加载 · 奶白</sub>
+        <sub>彩虹加载 · 樱粉</sub>
       </td>
       <td align="center" width="150">
         <img src="docs/grid_zoomin.png" width="104" alt="Zoom In" /><br />
-        <sub>放大镜 · 莓紫</sub>
+        <sub>放大镜 · 树莓</sub>
       </td>
       <td align="center" width="150">
         <img src="docs/grid_zoomout.png" width="104" alt="Zoom Out" /><br />
-        <sub>缩小镜 · 冰蓝</sub>
+        <sub>缩小镜 · 海盐</sub>
       </td>
     </tr>
     <tr>
       <td align="center" width="150">
         <img src="docs/grid_resize_lr.png" width="104" alt="Resize Left-Right" /><br />
-        <sub>左右缩放 · 樱桃</sub>
+        <sub>左右缩放 · 草莓</sub>
       </td>
       <td align="center" width="150">
         <img src="docs/grid_resize_ud.png" width="104" alt="Resize Up-Down" /><br />
-        <sub>上下缩放 · 焦糖</sub>
+        <sub>上下缩放 · 可可</sub>
       </td>
       <td align="center" width="150">
         <img src="docs/grid_resize_nwse.png" width="104" alt="Resize NW-SE" /><br />
-        <sub>斜向缩放 ↘ · 西柚</sub>
+        <sub>斜向缩放 ↘ · 橘子</sub>
       </td>
       <td align="center" width="150">
         <img src="docs/grid_resize_nesw.png" width="104" alt="Resize NE-SW" /><br />

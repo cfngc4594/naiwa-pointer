@@ -3,110 +3,130 @@ import AppKit
 import CoreGraphics
 
 enum NaiwaColorPreset: String, CaseIterable, Identifiable, Codable {
+    // Row 1: Warm & Sweet
     case classicYellow
-    case grapefruitOrange
-    case cherryRed
-    case peachPink
-    case magentaBerry
+    case tangerineOrange
+    case coralRed
+    case sakuraPink
+    case berryRose
     case taroPurple
-    case blueberryBlue
-    case mintCyan
+    // Row 2: Cool & Earthy
+    case skyBlue
+    case denimBlue
+    case mintTeal
     case matchaGreen
-    case caramelBrown
-    case cloudWhite
-    case obsidianBlack
+    case cocoaBrown
+    case charcoalGray
 
     var id: String { rawValue }
 
     var title: String {
         switch self {
         case .classicYellow: return "奶黄"
-        case .grapefruitOrange: return "西柚"
-        case .cherryRed: return "樱桃"
-        case .peachPink: return "蜜桃"
-        case .magentaBerry: return "莓紫"
-        case .taroPurple: return "芋泥"
-        case .blueberryBlue: return "冰蓝"
-        case .mintCyan: return "薄荷"
+        case .tangerineOrange: return "橘子"
+        case .coralRed: return "草莓"
+        case .sakuraPink: return "樱粉"
+        case .berryRose: return "树莓"
+        case .taroPurple: return "香芋"
+        case .skyBlue: return "海盐"
+        case .denimBlue: return "丹宁"
+        case .mintTeal: return "薄荷"
         case .matchaGreen: return "抹茶"
-        case .caramelBrown: return "焦糖"
-        case .cloudWhite: return "奶白"
-        case .obsidianBlack: return "黑曜"
+        case .cocoaBrown: return "可可"
+        case .charcoalGray: return "炭灰"
         }
     }
 
-    /// Preview swatch color for the UI pill.
+    /// Preview swatch color for the UI dot.
     var swatchRGB: (Double, Double, Double) {
         switch self {
-        case .classicYellow: return (0.96, 0.74, 0.14)
-        case .grapefruitOrange: return (0.97, 0.48, 0.22)
-        case .cherryRed: return (0.90, 0.28, 0.34)
-        case .peachPink: return (0.96, 0.54, 0.68)
-        case .magentaBerry: return (0.84, 0.38, 0.76)
-        case .taroPurple: return (0.66, 0.50, 0.92)
-        case .blueberryBlue: return (0.36, 0.70, 0.95)
-        case .mintCyan: return (0.28, 0.80, 0.72)
-        case .matchaGreen: return (0.45, 0.76, 0.36)
-        case .caramelBrown: return (0.68, 0.45, 0.26)
-        case .cloudWhite: return (0.92, 0.91, 0.88)
-        case .obsidianBlack: return (0.24, 0.25, 0.28)
+        case .classicYellow: return (0.96, 0.76, 0.16)
+        case .tangerineOrange: return (0.95, 0.50, 0.20)
+        case .coralRed: return (0.90, 0.30, 0.32)
+        case .sakuraPink: return (0.96, 0.58, 0.70)
+        case .berryRose: return (0.82, 0.42, 0.68)
+        case .taroPurple: return (0.64, 0.50, 0.90)
+        case .skyBlue: return (0.40, 0.72, 0.96)
+        case .denimBlue: return (0.30, 0.42, 0.72)
+        case .mintTeal: return (0.36, 0.82, 0.74)
+        case .matchaGreen: return (0.52, 0.78, 0.40)
+        case .cocoaBrown: return (0.60, 0.42, 0.27)
+        case .charcoalGray: return (0.34, 0.36, 0.40)
         }
     }
 
     var targetHueDegrees: Double {
         switch self {
         case .classicYellow: return 42.0
-        case .grapefruitOrange: return 18.0
-        case .cherryRed: return 356.0
-        case .peachPink: return 336.0
-        case .magentaBerry: return 305.0
+        case .tangerineOrange: return 20.0
+        case .coralRed: return 358.0
+        case .sakuraPink: return 340.0
+        case .berryRose: return 320.0
         case .taroPurple: return 268.0
-        case .blueberryBlue: return 205.0
-        case .mintCyan: return 166.0
-        case .matchaGreen: return 110.0
-        case .caramelBrown: return 28.0
-        case .cloudWhite: return 40.0
-        case .obsidianBlack: return 220.0
+        case .skyBlue: return 204.0
+        case .denimBlue: return 220.0
+        case .mintTeal: return 168.0
+        case .matchaGreen: return 102.0
+        case .cocoaBrown: return 27.0
+        case .charcoalGray: return 220.0
         }
     }
 
     var saturationScale: Double {
         switch self {
-        case .classicYellow: return 1.0
-        case .grapefruitOrange: return 0.90
-        case .cherryRed: return 0.82
-        case .peachPink: return 0.58
-        case .magentaBerry: return 0.62
-        case .taroPurple: return 0.54
-        case .blueberryBlue: return 0.72
-        case .mintCyan: return 0.68
-        case .matchaGreen: return 0.72
-        case .caramelBrown: return 0.62
-        case .cloudWhite: return 0.10
-        case .obsidianBlack: return 0.12
+        case .classicYellow: return 1.00
+        case .tangerineOrange: return 0.88
+        case .coralRed: return 0.76
+        case .sakuraPink: return 0.48
+        case .berryRose: return 0.52
+        case .taroPurple: return 0.48
+        case .skyBlue: return 0.64
+        case .denimBlue: return 0.62
+        case .mintTeal: return 0.56
+        case .matchaGreen: return 0.48
+        case .cocoaBrown: return 0.58
+        case .charcoalGray: return 0.10
         }
     }
 
     var valueScale: Double {
         switch self {
-        case .classicYellow: return 1.0
-        case .grapefruitOrange: return 1.00
-        case .cherryRed: return 0.95
-        case .peachPink: return 1.02
-        case .magentaBerry: return 0.95
-        case .taroPurple: return 0.98
-        case .blueberryBlue: return 1.00
-        case .mintCyan: return 0.96
-        case .matchaGreen: return 0.96
-        case .caramelBrown: return 0.66
-        case .cloudWhite: return 1.06
-        case .obsidianBlack: return 0.38
+        case .classicYellow: return 1.00
+        case .tangerineOrange: return 0.99
+        case .coralRed: return 0.94
+        case .sakuraPink: return 1.02
+        case .berryRose: return 0.88
+        case .taroPurple: return 0.94
+        case .skyBlue: return 0.98
+        case .denimBlue: return 0.72
+        case .mintTeal: return 0.92
+        case .matchaGreen: return 0.86
+        case .cocoaBrown: return 0.64
+        case .charcoalGray: return 0.42
+        }
+    }
+
+    /// Belly tuning: keeps Naiwa's soft cream belly crisp & distinct from the body in every colorway.
+    var bellyTuning: (satScale: Double, valScale: Double, hueShift: Double) {
+        switch self {
+        case .classicYellow: return (1.00, 1.00, 0.00)
+        case .tangerineOrange: return (0.45, 1.01, 0.25)
+        case .coralRed: return (0.35, 1.02, 0.25)
+        case .sakuraPink: return (0.28, 1.03, 0.30)
+        case .berryRose: return (0.28, 1.02, 0.25)
+        case .taroPurple: return (0.25, 1.02, 0.30)
+        case .skyBlue: return (0.25, 1.02, 0.20)
+        case .denimBlue: return (0.22, 1.00, 0.15)
+        case .mintTeal: return (0.25, 1.02, 0.20)
+        case .matchaGreen: return (0.32, 1.02, 0.20)
+        case .cocoaBrown: return (0.48, 0.98, 0.10)
+        case .charcoalGray: return (0.20, 0.98, 0.05)
         }
     }
 }
 
-/// Fast, selective HSV recolorizer that shifts ONLY Naiwa's golden-yellow body & cream belly
-/// while preserving black/white cursor props, green eyes, green '+' badge, and rainbow beachball.
+/// Fast, selective HSV recolorizer that shifts Naiwa's golden-yellow body to curated plushie colorways
+/// while preserving its iconic contrasting cream belly, black/white props, green eyes, '+' badge, and rainbow wheel.
 final class NaiwaColorizer {
     static let shared = NaiwaColorizer()
 
@@ -121,11 +141,15 @@ final class NaiwaColorizer {
             return cached
         }
 
+        let belly = preset.bellyTuning
         guard let result = applySelectiveHSV(
             to: image,
             targetHueDeg: preset.targetHueDegrees,
             satScale: preset.saturationScale,
-            valScale: preset.valueScale
+            valScale: preset.valueScale,
+            bellySatScale: belly.satScale,
+            bellyValScale: belly.valScale,
+            bellyHueShift: belly.hueShift
         ) else {
             return image
         }
@@ -147,7 +171,10 @@ final class NaiwaColorizer {
         to image: NSImage,
         targetHueDeg: Double,
         satScale: Double,
-        valScale: Double
+        valScale: Double,
+        bellySatScale: Double,
+        bellyValScale: Double,
+        bellyHueShift: Double
     ) -> NSImage? {
         guard let cgImg = image.cgImage(forProposedRect: nil, context: nil, hints: nil) else {
             return nil
@@ -173,6 +200,11 @@ final class NaiwaColorizer {
 
         ctx.draw(cgImg, in: CGRect(x: 0, y: 0, width: w, height: h))
 
+        // Shortest signed angular delta from Naiwa's native golden hue (42 deg) to targetHueDeg
+        var deltaHue = (targetHueDeg - 42.0 + 180.0).truncatingRemainder(dividingBy: 360.0)
+        if deltaHue < 0 { deltaHue += 360.0 }
+        deltaHue -= 180.0
+
         let pixelCount = w * h
         for i in 0..<pixelCount {
             let idx = i * 4
@@ -189,7 +221,7 @@ final class NaiwaColorizer {
             let minC = min(rf, gf, bf)
             let delta = maxC - minC
             let ss = maxC > 0 ? delta / maxC : 0.0
-            if ss < 0.07 { continue }
+            if ss < 0.06 { continue }
 
             var hDeg: Double = 0.0
             if delta > 0 {
@@ -208,14 +240,20 @@ final class NaiwaColorizer {
             if hDeg < 14.0 || hDeg > 66.0 { continue }
 
             let hueW = smoothstep(14.0, 24.0, hDeg) * (1.0 - smoothstep(54.0, 66.0, hDeg))
-            let satW = smoothstep(0.07, 0.16, ss)
+            let satW = smoothstep(0.06, 0.14, ss)
             let weight = hueW * satW
             if weight <= 0.001 { continue }
 
-            var newHDeg = (targetHueDeg + (hDeg - 42.0) * 0.45).truncatingRemainder(dividingBy: 360.0)
+            // Smoothly separate higher-saturation body (S >= 0.42) from warm cream belly (S ~ 0.10..0.32)
+            let bodyMask = smoothstep(0.28, 0.46, ss)
+            let effSatScale = bellySatScale * (1.0 - bodyMask) + satScale * bodyMask
+            let effValScale = bellyValScale * (1.0 - bodyMask) + valScale * bodyMask
+            let effHueShift = bellyHueShift * (1.0 - bodyMask) + 1.0 * bodyMask
+
+            var newHDeg = (42.0 + deltaHue * effHueShift + (hDeg - 42.0) * 0.40).truncatingRemainder(dividingBy: 360.0)
             if newHDeg < 0 { newHDeg += 360.0 }
-            let newS = max(0.0, min(1.0, ss * satScale))
-            let newV = max(0.0, min(1.0, maxC * valScale))
+            let newS = max(0.0, min(1.0, ss * effSatScale))
+            let newV = max(0.0, min(1.0, maxC * effValScale))
 
             // HSV -> RGB
             let c = newV * newS
