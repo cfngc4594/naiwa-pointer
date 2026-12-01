@@ -116,13 +116,19 @@ enum CursorSlotID: String, CaseIterable, Identifiable, Codable {
         case .zoomOut:
             return ["com.apple.cursor.43"]
         case .resizeLR:
-            return ["com.apple.cursor.19", "com.apple.cursor.28"]
+            return [
+                "com.apple.cursor.17", "com.apple.cursor.18", "com.apple.cursor.19",
+                "com.apple.cursor.27", "com.apple.cursor.28", "com.apple.cursor.38"
+            ]
         case .resizeUD:
-            return ["com.apple.cursor.23", "com.apple.cursor.32"]
+            return [
+                "com.apple.cursor.21", "com.apple.cursor.22", "com.apple.cursor.23",
+                "com.apple.cursor.31", "com.apple.cursor.32", "com.apple.cursor.36"
+            ]
         case .resizeNWSE:
-            return ["com.apple.cursor.34"]
+            return ["com.apple.cursor.33", "com.apple.cursor.34", "com.apple.cursor.35"]
         case .resizeNESW:
-            return ["com.apple.cursor.30"]
+            return ["com.apple.cursor.29", "com.apple.cursor.30", "com.apple.cursor.37"]
         }
     }
 
