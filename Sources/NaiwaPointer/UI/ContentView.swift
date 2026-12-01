@@ -4,519 +4,316 @@ import UniformTypeIdentifiers
 
 struct ContentView: View {
     @ObservedObject var manager: CursorManager
-    @State private var floatOffset: CGFloat = 0
-    @State private var playgroundText: String = "在这里点一下，试试奶蛙思考 I-Beam 光标"
-    @State private var showTipPopover = false
+    @State private var selectedSlot: CursorSlotID = .arrow
 
-    private let columns = [
-        GridItem(.flexible(), spacing: 14),
-        GridItem(.flexible(), spacing: 14),
-        GridItem(.flexible(), spacing: 14),
-        GridItem(.flexible(), spacing: 14)
-    ]
-
-    private var activeAccent: Color {
-        let rgb = manager.colorPreset.swatchRGB
-        return Color(red: rgb.0, green: rgb.1, blue: rgb.2)
-    }
+    private let gridColumns = Array(repeating: GridItem(.flexible(), spacing: 10), count: 4)
+    private let colorColumns = Array(repeating: GridItem(.flexible(), spacing: 8), count: 6)
 
     var body: some View {
         ZStack {
             VisualEffectBackground(material: .underWindowBackground, blendingMode: .behindWindow)
                 .ignoresSafeArea()
 
-            // Subtle ambient glow adapting to the active Naiwa color
-            RadialGradient(
-                colors: [
-                    activeAccent.opacity(manager.isNaiwaEnabled ? 0.17 : 0.06),
-                    Color.clear
-                ],
-                center: .topLeading,
-                startRadius: 20,
-                endRadius: 420
-            )
-            .ignoresSafeArea()
-            .animation(.easeInOut(duration: 0.4), value: manager.isNaiwaEnabled)
-            .animation(.easeInOut(duration: 0.35), value: manager.colorPreset)
+            VStack(spacing: 0) {
+                topBar
+                Divider().opacity(0.6)
 
-            VStack(spacing: 14) {
-                heroHeader
-                controlsBar
-                ScrollView(.vertical, showsIndicators: false) {
-                    cursorGrid
-                        .padding(.vertical, 2)
+                HStack(spacing: 0) {
+                    // Left: Clean 3x4 cursor grid
+                    cursorGridPane
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+
+                    Divider().opacity(0.6)
+
+                    // Right: Direct-manipulation inspector
+                    inspectorPane
+                        .frame(width: 248)
+                        .frame(maxHeight: .infinity)
+                        .background(Color.primary.opacity(0.02))
                 }
-                playgroundBar
-            }
-            .padding(.horizontal, 22)
-            .padding(.top, 10)
-            .padding(.bottom, 18)
-        }
-        .frame(minWidth: 780, idealWidth: 830, maxWidth: 960, minHeight: 720, idealHeight: 790, maxHeight: 920)
-        .onAppear {
-            withAnimation(.easeInOut(duration: 2.2).repeatForever(autoreverses: true)) {
-                floatOffset = -5
             }
         }
+        .frame(width: 780, height: 540)
     }
 
-    // MARK: - Hero Card
+    // MARK: - Top Bar
 
-    private var heroHeader: some View {
-        HStack(spacing: 18) {
-            // Mascot stage
-            ZStack {
-                RoundedRectangle(cornerRadius: 20, style: .continuous)
-                    .fill(
-                        LinearGradient(
-                            colors: manager.isNaiwaEnabled
-                                ? [NaiwaTheme.goldSoft.opacity(0.32), NaiwaTheme.gold.opacity(0.14)]
-                                : [Color.primary.opacity(0.06), Color.primary.opacity(0.03)],
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
-                        )
-                    )
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 20, style: .continuous)
-                            .strokeBorder(
-                                manager.isNaiwaEnabled ? NaiwaTheme.gold.opacity(0.45) : Color.primary.opacity(0.08),
-                                lineWidth: 1
-                            )
-                    )
+    private var topBar: some View {
+        HStack(spacing: 12) {
+            Spacer().frame(width: 64) // Room for macOS traffic lights
 
-                if let mascot = manager.image(for: .arrow) {
-                    Image(nsImage: mascot)
-                        .resizable()
-                        .interpolation(.high)
-                        .aspectRatio(contentMode: .fit)
-                        .frame(width: 70, height: 70)
-                        .shadow(color: Color.black.opacity(0.18), radius: 8, y: 4)
-                        .offset(y: manager.isNaiwaEnabled ? floatOffset : 0)
-                        .saturation(manager.isNaiwaEnabled ? 1.0 : 0.35)
-                        .opacity(manager.isNaiwaEnabled ? 1.0 : 0.72)
-                        .animation(.spring(response: 0.4, dampingFraction: 0.75), value: manager.isNaiwaEnabled)
-                }
-            }
-            .frame(width: 86, height: 86)
+            Text("奶蛙光标")
+                .font(.system(size: 14, weight: .semibold))
 
-            // Title & live status
-            VStack(alignment: .leading, spacing: 6) {
-                HStack(spacing: 10) {
-                    Text("奶蛙光标")
-                        .font(.system(size: 24, weight: .bold, design: .rounded))
+            Circle()
+                .fill(manager.isNaiwaEnabled ? NaiwaTheme.mint : Color.secondary.opacity(0.35))
+                .frame(width: 7, height: 7)
 
-                    statusPill
-                }
+            Text(manager.isNaiwaEnabled ? "已开启" : "系统默认")
+                .font(.system(size: 12))
+                .foregroundStyle(.secondary)
 
-                Text("一键切换全局 macOS 奶蛙主题光标，支持 Retina 高清渲染与休眠自动保持")
-                    .font(.system(size: 12.5))
+            Spacer()
+
+            Toggle("", isOn: $manager.isNaiwaEnabled)
+                .labelsHidden()
+                .toggleStyle(.switch)
+                .controlSize(.small)
+                .tint(NaiwaTheme.gold)
+        }
+        .padding(.horizontal, 16)
+        .frame(height: 44)
+    }
+
+    // MARK: - Left Grid Pane (3x4)
+
+    private var cursorGridPane: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text("全部光标")
+                    .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(.secondary)
-                    .lineLimit(2)
+                Spacer()
+                Text("点选调整单个光标，悬停可预览")
+                    .font(.system(size: 11))
+                    .foregroundStyle(.tertiary)
+            }
 
-                HStack(spacing: 8) {
-                    Text(manager.statusMessage)
-                        .font(.system(size: 11.5, weight: .medium))
-                        .foregroundStyle(.tertiary)
-
-                    Button {
-                        showTipPopover.toggle()
-                    } label: {
-                        Label("使用提示", systemImage: "questionmark.circle")
-                            .font(.system(size: 11))
-                            .foregroundStyle(.secondary)
-                    }
-                    .buttonStyle(.plain)
-                    .popover(isPresented: $showTipPopover, arrowEdge: .bottom) {
-                        VStack(alignment: .leading, spacing: 8) {
-                            Text("macOS 全局光标小贴士")
-                                .font(.headline)
-                            Text("• 若此前在「系统设置 → 辅助功能 → 显示 → 指针」修改过指针颜色，建议先点一次「还原颜色」，再开启奶蛙光标效果最佳。")
-                            Text("• 顶部菜单栏也常驻快捷开关，随时一键切换回系统默认。")
-                            Text("• 点击任意卡片右上角「替换」可导入自定义透明 PNG。")
-                        }
-                        .font(.system(size: 12))
-                        .foregroundStyle(.secondary)
-                        .padding(14)
-                        .frame(width: 310)
+            LazyVGrid(columns: gridColumns, spacing: 10) {
+                ForEach(CursorSlotID.allCases) { slot in
+                    CursorTile(
+                        slot: slot,
+                        image: manager.image(for: slot),
+                        isSelected: selectedSlot == slot,
+                        isEnabled: manager.isSlotEnabled(slot),
+                        isMasterEnabled: manager.isNaiwaEnabled,
+                        overrideColor: manager.slotColorOverrides[slot]
+                    ) {
+                        selectedSlot = slot
                     }
                 }
             }
 
-            Spacer(minLength: 10)
+            Spacer(minLength: 0)
+        }
+        .padding(16)
+    }
 
-            // Primary action button
-            VStack(alignment: .trailing, spacing: 8) {
-                Button {
-                    withAnimation(.spring(response: 0.32, dampingFraction: 0.78)) {
-                        manager.toggleMaster()
+    // MARK: - Right Inspector Pane
+
+    private var inspectorPane: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            // Section 1: Selected Cursor (direct 1-click editing)
+            selectedCursorSection
+
+            Divider().opacity(0.6)
+
+            // Section 2: Global Settings
+            globalSettingsSection
+
+            Spacer(minLength: 0)
+        }
+        .padding(16)
+    }
+
+    private var selectedCursorSection: some View {
+        let slot = selectedSlot
+        let isSlotOn = manager.isSlotEnabled(slot)
+        let overridePreset = manager.slotColorOverrides[slot]
+        let hasCustomImage = manager.customImagePaths[slot] != nil
+
+        return VStack(alignment: .leading, spacing: 12) {
+            // Header row: preview + title + direct enable switch
+            HStack(spacing: 12) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .fill(Color.primary.opacity(0.05))
+                    if let img = manager.image(for: slot) {
+                        Image(nsImage: img)
+                            .resizable()
+                            .interpolation(.high)
+                            .aspectRatio(contentMode: .fit)
+                            .frame(width: 44, height: 44)
+                            .opacity(isSlotOn ? 1.0 : 0.4)
                     }
-                } label: {
-                    HStack(spacing: 8) {
-                        Image(systemName: manager.isNaiwaEnabled ? "sparkles" : "cursorarrow.click.2")
+                }
+                .frame(width: 54, height: 54)
+                .hoverCursor(slot.previewNSCursor)
+
+                VStack(alignment: .leading, spacing: 3) {
+                    HStack(spacing: 5) {
+                        Text(slot.title)
                             .font(.system(size: 14, weight: .semibold))
-                        Text(manager.isNaiwaEnabled ? "已开启奶蛙" : "开启奶蛙光标")
-                            .font(.system(size: 13.5, weight: .semibold))
+                        if slot.isAnimated {
+                            Text("动态")
+                                .font(.system(size: 9.5, weight: .semibold))
+                                .foregroundStyle(NaiwaTheme.goldDeep)
+                                .padding(.horizontal, 5)
+                                .padding(.vertical, 1.5)
+                                .background(Capsule().fill(NaiwaTheme.gold.opacity(0.16)))
+                        }
                     }
-                    .foregroundStyle(manager.isNaiwaEnabled ? Color.black.opacity(0.88) : Color.primary)
-                    .padding(.horizontal, 18)
-                    .padding(.vertical, 10)
-                    .background(
-                        RoundedRectangle(cornerRadius: 12, style: .continuous)
-                            .fill(
-                                manager.isNaiwaEnabled
-                                    ? LinearGradient(colors: [NaiwaTheme.goldSoft, NaiwaTheme.gold], startPoint: .top, endPoint: .bottom)
-                                    : LinearGradient(colors: [Color.primary.opacity(0.11), Color.primary.opacity(0.07)], startPoint: .top, endPoint: .bottom)
-                            )
-                    )
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 12, style: .continuous)
-                            .strokeBorder(
-                                manager.isNaiwaEnabled ? NaiwaTheme.goldDeep.opacity(0.4) : Color.primary.opacity(0.14),
-                                lineWidth: 1
-                            )
-                    )
-                    .shadow(color: manager.isNaiwaEnabled ? NaiwaTheme.gold.opacity(0.32) : .clear, radius: 10, y: 4)
+                    Text(overridePreset.map { "单独配色 · \($0.title)" } ?? "跟随全局配色")
+                        .font(.system(size: 11))
+                        .foregroundStyle(.secondary)
+                }
+
+                Spacer(minLength: 4)
+
+                Toggle("", isOn: Binding(
+                    get: { isSlotOn },
+                    set: { _ in manager.toggleSlot(slot) }
+                ))
+                .labelsHidden()
+                .toggleStyle(.switch)
+                .controlSize(.mini)
+                .tint(NaiwaTheme.gold)
+            }
+
+            // Per-cursor 1-click color grid
+            VStack(alignment: .leading, spacing: 7) {
+                HStack {
+                    Text("单独配色")
+                        .font(.system(size: 11.5, weight: .medium))
+                        .foregroundStyle(.secondary)
+                    Spacer()
+                    if overridePreset != nil {
+                        Button("跟随全局") {
+                            manager.setColorOverride(nil, for: slot)
+                        }
+                        .buttonStyle(.plain)
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(Color.accentColor)
+                    }
+                }
+
+                LazyVGrid(columns: colorColumns, spacing: 8) {
+                    ForEach(NaiwaColorPreset.allCases) { preset in
+                        ColorSwatchDot(
+                            preset: preset,
+                            isSelected: overridePreset == preset
+                        ) {
+                            manager.setColorOverride(preset, for: slot)
+                        }
+                    }
+                }
+            }
+
+            // Custom PNG action
+            HStack(spacing: 8) {
+                Button {
+                    pickCustomPNG(for: slot)
+                } label: {
+                    Text(hasCustomImage ? "更换图片…" : "自定义 PNG…")
+                        .font(.system(size: 11.5, weight: .medium))
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 5)
+                        .background(
+                            RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                .fill(Color.primary.opacity(0.07))
+                        )
                 }
                 .buttonStyle(.plain)
 
-                if manager.isNaiwaEnabled {
+                if hasCustomImage {
                     Button {
-                        withAnimation(.easeInOut(duration: 0.2)) {
-                            manager.isNaiwaEnabled = false
-                        }
+                        manager.resetCustomImage(for: slot)
                     } label: {
-                        Text("恢复系统默认")
+                        Text("还原")
                             .font(.system(size: 11.5, weight: .medium))
-                            .foregroundStyle(.secondary)
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 5)
+                            .background(
+                                RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                    .fill(Color.primary.opacity(0.07))
+                            )
                     }
                     .buttonStyle(.plain)
                 }
             }
         }
-        .padding(16)
-        .background(
-            RoundedRectangle(cornerRadius: NaiwaTheme.cardCorner, style: .continuous)
-                .fill(.regularMaterial)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: NaiwaTheme.cardCorner, style: .continuous)
-                .strokeBorder(Color.primary.opacity(0.08), lineWidth: 1)
-        )
     }
 
-    private var statusPill: some View {
-        HStack(spacing: 5) {
-            Circle()
-                .fill(manager.isNaiwaEnabled ? NaiwaTheme.mint : Color.secondary.opacity(0.5))
-                .frame(width: 7, height: 7)
-            Text(manager.isNaiwaEnabled ? "已生效" : "系统默认")
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(manager.isNaiwaEnabled ? NaiwaTheme.mint : .secondary)
-        }
-        .padding(.horizontal, 9)
-        .padding(.vertical, 4)
-        .background(
-            Capsule(style: .continuous)
-                .fill(manager.isNaiwaEnabled ? NaiwaTheme.mint.opacity(0.14) : Color.primary.opacity(0.06))
-        )
-    }
-
-    // MARK: - Controls Bar
-
-    private var controlsBar: some View {
-        VStack(spacing: 10) {
-            HStack(spacing: 14) {
-                // Size slider
-                HStack(spacing: 8) {
-                    Image(systemName: "arrow.up.left.and.arrow.down.right")
-                        .font(.system(size: 12, weight: .medium))
+    private var globalSettingsSection: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            // Global size
+            VStack(alignment: .leading, spacing: 6) {
+                HStack {
+                    Text("全局尺寸")
+                        .font(.system(size: 11.5, weight: .medium))
                         .foregroundStyle(.secondary)
-
-                    Text("尺寸")
-                        .font(.system(size: 12.5, weight: .medium))
-
-                    Slider(value: $manager.cursorSize, in: 32...80, step: 2)
-                        .tint(activeAccent)
-                        .frame(width: 140)
-
+                    Spacer()
                     Text("\(Int(manager.cursorSize)) pt")
-                        .font(.system(size: 12, weight: .semibold, design: .monospaced))
+                        .font(.system(size: 11, weight: .medium, design: .monospaced))
                         .foregroundStyle(.secondary)
-                        .frame(width: 44, alignment: .trailing)
                 }
 
-                Divider()
-                    .frame(height: 16)
+                Slider(value: $manager.cursorSize, in: 32...80, step: 2)
+                    .tint(NaiwaTheme.gold)
 
-                // Quick size presets
-                HStack(spacing: 5) {
+                HStack(spacing: 6) {
                     ForEach(CursorSizePreset.allCases) { preset in
                         let selected = abs(manager.cursorSize - preset.size) < 1.5
                         Button {
-                            withAnimation(.easeOut(duration: 0.18)) {
-                                manager.cursorSize = preset.size
-                            }
+                            manager.cursorSize = preset.size
                         } label: {
                             Text(preset.rawValue)
-                                .font(.system(size: 11.5, weight: selected ? .semibold : .medium))
+                                .font(.system(size: 11, weight: selected ? .semibold : .regular))
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 4)
                                 .foregroundStyle(selected ? Color.black.opacity(0.85) : .secondary)
-                                .padding(.horizontal, 10)
-                                .padding(.vertical, 5)
                                 .background(
-                                    Capsule(style: .continuous)
+                                    RoundedRectangle(cornerRadius: 6, style: .continuous)
                                         .fill(selected ? NaiwaTheme.gold : Color.primary.opacity(0.06))
                                 )
                         }
                         .buttonStyle(.plain)
                     }
                 }
-
-                Spacer()
-
-                // Keep active on quit toggle
-                Toggle(isOn: $manager.keepActiveOnQuit) {
-                    Text("退出后保持")
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(.secondary)
-                }
-                .toggleStyle(.switch)
-                .controlSize(.mini)
-                .tint(NaiwaTheme.gold)
             }
 
-            Divider()
-                .opacity(0.45)
-
-            // Naiwa 12-color swatch selector
-            HStack(spacing: 10) {
-                HStack(spacing: 6) {
-                    Image(systemName: "paintpalette.fill")
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(activeAccent)
-                    Text("配色")
-                        .font(.system(size: 12.5, weight: .medium))
-                    Text(manager.colorPreset.title)
-                        .font(.system(size: 11, weight: .semibold))
+            // Global color
+            VStack(alignment: .leading, spacing: 7) {
+                HStack {
+                    Text("全局配色 · \(manager.colorPreset.title)")
+                        .font(.system(size: 11.5, weight: .medium))
                         .foregroundStyle(.secondary)
-                        .frame(width: 30, alignment: .leading)
-                }
-
-                HStack(spacing: 8) {
-                    ForEach(NaiwaColorPreset.allCases) { preset in
-                        let selected = manager.colorPreset == preset
-                        let rgb = preset.swatchRGB
-                        let swatchColor = Color(red: rgb.0, green: rgb.1, blue: rgb.2)
-
-                        Button {
-                            withAnimation(.spring(response: 0.25, dampingFraction: 0.78)) {
-                                manager.colorPreset = preset
-                            }
-                        } label: {
-                            ZStack {
-                                if selected {
-                                    Circle()
-                                        .strokeBorder(swatchColor, lineWidth: 2)
-                                        .frame(width: 24, height: 24)
-                                }
-                                Circle()
-                                    .fill(swatchColor)
-                                    .frame(width: selected ? 17 : 18, height: selected ? 17 : 18)
-                                    .overlay(
-                                        Circle()
-                                            .strokeBorder(Color.primary.opacity(0.14), lineWidth: 0.8)
-                                    )
-                                    .shadow(color: swatchColor.opacity(selected ? 0.45 : 0.2), radius: selected ? 3 : 1, y: 1)
-                            }
-                            .frame(width: 24, height: 24)
-                        }
-                        .buttonStyle(.plain)
-                        .help(preset.title)
-                    }
-                }
-
-                Spacer()
-
-                if !manager.slotColorOverrides.isEmpty {
-                    Button {
-                        withAnimation(.easeInOut(duration: 0.2)) {
+                    Spacer()
+                    if !manager.slotColorOverrides.isEmpty {
+                        Button("全部统一") {
                             manager.clearAllColorOverrides()
                         }
-                    } label: {
-                        Text("全部统一")
-                            .font(.system(size: 11, weight: .medium))
-                            .foregroundStyle(.secondary)
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 4)
-                            .background(
-                                Capsule(style: .continuous)
-                                    .fill(Color.primary.opacity(0.06))
-                            )
+                        .buttonStyle(.plain)
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(Color.accentColor)
                     }
-                    .buttonStyle(.plain)
+                }
+
+                LazyVGrid(columns: colorColumns, spacing: 8) {
+                    ForEach(NaiwaColorPreset.allCases) { preset in
+                        ColorSwatchDot(
+                            preset: preset,
+                            isSelected: manager.colorPreset == preset
+                        ) {
+                            manager.colorPreset = preset
+                        }
+                    }
                 }
             }
-        }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 11)
-        .background(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .fill(.regularMaterial)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .strokeBorder(Color.primary.opacity(0.07), lineWidth: 1)
-        )
-    }
 
-    // MARK: - Cursor Gallery Grid
-
-    private var cursorGrid: some View {
-        LazyVGrid(columns: columns, spacing: 14) {
-            ForEach(CursorSlotID.allCases) { slot in
-                CursorCardView(
-                    slot: slot,
-                    image: manager.image(for: slot),
-                    isMasterEnabled: manager.isNaiwaEnabled,
-                    isSlotEnabled: manager.isSlotEnabled(slot),
-                    hasCustomImage: manager.customImagePaths[slot] != nil,
-                    effectiveColor: manager.effectiveColor(for: slot),
-                    colorOverride: manager.slotColorOverrides[slot],
-                    onToggle: { manager.toggleSlot(slot) },
-                    onSelectColor: { preset in manager.setColorOverride(preset, for: slot) },
-                    onImport: { pickCustomPNG(for: slot) },
-                    onResetImage: { manager.resetCustomImage(for: slot) }
-                )
-            }
-        }
-    }
-
-    // MARK: - Interactive Playground
-
-    private var playgroundBar: some View {
-        VStack(alignment: .leading, spacing: 9) {
+            // Keep active on quit
             HStack {
-                Label("实时试玩区", systemImage: "hand.point.up.left.fill")
-                    .font(.system(size: 12, weight: .semibold))
+                Text("退出后保持光标")
+                    .font(.system(size: 12))
                     .foregroundStyle(.secondary)
-
                 Spacer()
-
-                Text("将鼠标移到任意卡片或下方控件上，立即体验全部 12 种奶蛙光标")
-                    .font(.system(size: 11))
-                    .foregroundStyle(.tertiary)
-            }
-
-            HStack(spacing: 8) {
-                // 1. I-Beam text field
-                HStack(spacing: 6) {
-                    Image(systemName: "character.cursor.ibeam")
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(NaiwaTheme.goldDeep)
-                    TextField("试试文本光标...", text: $playgroundText)
-                        .textFieldStyle(.plain)
-                        .font(.system(size: 12))
-                }
-                .padding(.horizontal, 10)
-                .padding(.vertical, 7)
-                .background(
-                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .fill(Color(nsColor: .textBackgroundColor).opacity(0.75))
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .strokeBorder(Color.primary.opacity(0.1), lineWidth: 1)
-                )
-
-                // 2. Pointing hand link
-                Button {
-                    if !manager.isNaiwaEnabled {
-                        manager.isNaiwaEnabled = true
-                    }
-                } label: {
-                    HStack(spacing: 5) {
-                        Image(systemName: "hand.point.up.left")
-                            .font(.system(size: 11, weight: .semibold))
-                        Text("手指")
-                            .font(.system(size: 12, weight: .semibold))
-                    }
-                    .foregroundStyle(NaiwaTheme.goldDeep)
-                    .padding(.horizontal, 11)
-                    .padding(.vertical, 8)
-                    .background(
-                        RoundedRectangle(cornerRadius: 10, style: .continuous)
-                            .fill(NaiwaTheme.gold.opacity(0.14))
-                    )
-                }
-                .buttonStyle(.plain)
-                .hoverCursor(.pointingHand)
-
-                // 3. Open / Closed Hand grab test
-                GrabTestPill()
-
-                // 4. Copy cursor
-                HStack(spacing: 5) {
-                    Image(systemName: "plus.circle")
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(NaiwaTheme.mint)
-                    Text("复制")
-                        .font(.system(size: 12, weight: .medium))
-                }
-                .foregroundStyle(.secondary)
-                .padding(.horizontal, 11)
-                .padding(.vertical, 8)
-                .background(
-                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .fill(NaiwaTheme.mint.opacity(0.10))
-                )
-                .hoverCursor(.dragCopy)
-
-                // 5. Crosshair cursor
-                HStack(spacing: 5) {
-                    Image(systemName: "plus")
-                        .font(.system(size: 11, weight: .semibold))
-                    Text("准星")
-                        .font(.system(size: 12, weight: .medium))
-                }
-                .foregroundStyle(.secondary)
-                .padding(.horizontal, 11)
-                .padding(.vertical, 8)
-                .background(
-                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .fill(Color.primary.opacity(0.06))
-                )
-                .hoverCursor(.crosshair)
-
-                // 6. Not allowed badge
-                HStack(spacing: 5) {
-                    Image(systemName: "nosign")
-                        .font(.system(size: 11, weight: .semibold))
-                    Text("禁止")
-                        .font(.system(size: 12, weight: .medium))
-                }
-                .foregroundStyle(.secondary)
-                .padding(.horizontal, 11)
-                .padding(.vertical, 8)
-                .background(
-                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .fill(Color.red.opacity(0.08))
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .strokeBorder(Color.red.opacity(0.16), lineWidth: 1)
-                )
-                .hoverCursor(.operationNotAllowed)
+                Toggle("", isOn: $manager.keepActiveOnQuit)
+                    .labelsHidden()
+                    .toggleStyle(.switch)
+                    .controlSize(.mini)
+                    .tint(NaiwaTheme.gold)
             }
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 12)
-        .background(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .fill(.regularMaterial)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .strokeBorder(Color.primary.opacity(0.07), lineWidth: 1)
-        )
     }
 
     // MARK: - Helpers
@@ -533,243 +330,107 @@ struct ContentView: View {
     }
 }
 
-// MARK: - Cursor Card
+// MARK: - Minimal Cursor Tile
 
-private struct CursorCardView: View {
+private struct CursorTile: View {
     let slot: CursorSlotID
     let image: NSImage?
+    let isSelected: Bool
+    let isEnabled: Bool
     let isMasterEnabled: Bool
-    let isSlotEnabled: Bool
-    let hasCustomImage: Bool
-    let effectiveColor: NaiwaColorPreset
-    let colorOverride: NaiwaColorPreset?
-    let onToggle: () -> Void
-    let onSelectColor: (NaiwaColorPreset?) -> Void
-    let onImport: () -> Void
-    let onResetImage: () -> Void
+    let overrideColor: NaiwaColorPreset?
+    let onSelect: () -> Void
 
     @State private var isHovered = false
 
-    private var isActive: Bool {
-        isMasterEnabled && isSlotEnabled
-    }
-
-    private var cardAccent: Color {
-        let rgb = effectiveColor.swatchRGB
-        return Color(red: rgb.0, green: rgb.1, blue: rgb.2)
-    }
-
-    private var previewCursor: NSCursor {
-        slot.previewNSCursor
-    }
-
     var body: some View {
-        VStack(spacing: 7) {
-            // Top bar with subtle custom-image & per-slot color menu
-            HStack(spacing: 5) {
-                Circle()
-                    .fill(isActive ? cardAccent : Color.secondary.opacity(0.28))
-                    .frame(width: 7, height: 7)
-
-                if slot.isAnimated {
-                    Text("动态")
-                        .font(.system(size: 9.5, weight: .bold))
-                        .foregroundStyle(NaiwaTheme.goldDeep)
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 2)
-                        .background(
-                            Capsule(style: .continuous)
-                                .fill(NaiwaTheme.gold.opacity(0.18))
-                        )
-                }
-
-                if let override = colorOverride {
-                    Text(override.title)
-                        .font(.system(size: 9.5, weight: .semibold))
-                        .foregroundStyle(cardAccent)
-                        .padding(.horizontal, 5)
-                        .padding(.vertical, 2)
-                        .background(
-                            Capsule(style: .continuous)
-                                .fill(cardAccent.opacity(0.16))
-                        )
-                }
-
-                Spacer()
-
-                Menu {
-                    Menu("单独换色") {
-                        Button {
-                            onSelectColor(nil)
-                        } label: {
-                            HStack {
-                                Text("跟随全局配色")
-                                if colorOverride == nil {
-                                    Image(systemName: "checkmark")
-                                }
-                            }
-                        }
-                        Divider()
-                        ForEach(NaiwaColorPreset.allCases) { preset in
-                            Button {
-                                onSelectColor(preset)
-                            } label: {
-                                HStack {
-                                    Text(preset.title)
-                                    if colorOverride == preset {
-                                        Image(systemName: "checkmark")
-                                    }
-                                }
-                            }
+        Button(action: onSelect) {
+            VStack(spacing: 6) {
+                ZStack(alignment: .topTrailing) {
+                    Group {
+                        if let image {
+                            Image(nsImage: image)
+                                .resizable()
+                                .interpolation(.high)
+                                .aspectRatio(contentMode: .fit)
+                                .frame(width: 72, height: 72)
+                                .saturation(isEnabled ? 1.0 : 0.15)
+                                .opacity(isEnabled ? 1.0 : 0.4)
+                        } else {
+                            Color.clear.frame(width: 72, height: 72)
                         }
                     }
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, 4)
 
-                    Divider()
-
-                    Button("替换为自定义 PNG…", action: onImport)
-                    if hasCustomImage {
-                        Button("恢复奶蛙原图", action: onResetImage)
+                    if let overrideColor {
+                        let rgb = overrideColor.swatchRGB
+                        Circle()
+                            .fill(Color(red: rgb.0, green: rgb.1, blue: rgb.2))
+                            .frame(width: 7, height: 7)
+                            .overlay(Circle().strokeBorder(Color.white.opacity(0.6), lineWidth: 0.8))
+                            .padding(.top, 2)
+                            .padding(.trailing, 2)
                     }
-                } label: {
-                    Image(systemName: "ellipsis")
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(.secondary)
-                        .frame(width: 22, height: 22)
-                        .background(
-                            Circle().fill(Color.primary.opacity(isHovered ? 0.08 : 0.0))
-                        )
                 }
-                .menuStyle(.borderlessButton)
-                .menuIndicator(.hidden)
-                .frame(width: 22)
-            }
 
-            // Sprite preview stage
-            ZStack {
-                Circle()
-                    .fill(
-                        RadialGradient(
-                            colors: [
-                                isActive ? cardAccent.opacity(0.24) : Color.primary.opacity(0.06),
-                                Color.clear
-                            ],
-                            center: .center,
-                            startRadius: 5,
-                            endRadius: 48
-                        )
-                    )
-                    .frame(width: 88, height: 88)
-
-                if let image {
-                    Image(nsImage: image)
-                        .resizable()
-                        .interpolation(.high)
-                        .aspectRatio(contentMode: .fit)
-                        .frame(width: 78, height: 78)
-                        .shadow(color: Color.black.opacity(isHovered ? 0.24 : 0.14), radius: isHovered ? 10 : 6, y: isHovered ? 5 : 3)
-                        .scaleEffect(isHovered ? 1.07 : 1.0)
-                        .saturation(isSlotEnabled ? 1.0 : 0.25)
-                        .opacity(isSlotEnabled ? 1.0 : 0.55)
-                }
-            }
-            .frame(height: 88)
-            .hoverCursor(previewCursor)
-
-            // Label & switch
-            VStack(spacing: 2) {
                 Text(slot.title)
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(.primary)
-
-                Text(slot.subtitle)
-                    .font(.system(size: 10.5))
-                    .foregroundStyle(.secondary)
+                    .font(.system(size: 12, weight: isSelected ? .semibold : .medium))
+                    .foregroundStyle(isEnabled ? .primary : .tertiary)
                     .lineLimit(1)
             }
-
-            Divider()
-                .opacity(0.5)
-
-            HStack {
-                Text(isSlotEnabled ? "已启用" : "已跳过")
-                    .font(.system(size: 11, weight: .medium))
-                    .foregroundStyle(isSlotEnabled ? .secondary : .tertiary)
-
-                Spacer()
-
-                Toggle("", isOn: Binding(get: { isSlotEnabled }, set: { _ in onToggle() }))
-                    .labelsHidden()
-                    .toggleStyle(.switch)
-                    .controlSize(.mini)
-                    .tint(NaiwaTheme.gold)
-            }
+            .padding(.horizontal, 8)
+            .padding(.vertical, 10)
+            .frame(maxWidth: .infinity)
+            .background(
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .fill(isSelected ? Color.primary.opacity(0.09) : (isHovered ? Color.primary.opacity(0.05) : Color.primary.opacity(0.025)))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .strokeBorder(
+                        isSelected ? NaiwaTheme.gold : Color.primary.opacity(isHovered ? 0.14 : 0.06),
+                        lineWidth: isSelected ? 1.5 : 1
+                    )
+            )
         }
-        .padding(14)
-        .background(
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .fill(.regularMaterial)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .strokeBorder(
-                    isActive
-                        ? NaiwaTheme.gold.opacity(isHovered ? 0.65 : 0.35)
-                        : Color.primary.opacity(isHovered ? 0.16 : 0.08),
-                    lineWidth: isActive ? 1.25 : 1
-                )
-        )
-        .shadow(color: Color.black.opacity(isHovered ? 0.09 : 0.03), radius: isHovered ? 14 : 6, y: isHovered ? 5 : 2)
-        .animation(.spring(response: 0.28, dampingFraction: 0.78), value: isHovered)
-        .animation(.easeInOut(duration: 0.22), value: isActive)
+        .buttonStyle(.plain)
+        .hoverCursor(slot.previewNSCursor)
         .onHover { hovering in
             isHovered = hovering
         }
     }
 }
 
-// MARK: - Interactive Open/Closed Hand Test Pill
+// MARK: - Color Swatch Dot
 
-private struct GrabTestPill: View {
-    @State private var isHovering = false
-    @State private var isPressing = false
+private struct ColorSwatchDot: View {
+    let preset: NaiwaColorPreset
+    let isSelected: Bool
+    let action: () -> Void
 
     var body: some View {
-        HStack(spacing: 5) {
-            Image(systemName: isPressing ? "hand.raised.fingers.spread.fill" : "hand.raised")
-                .font(.system(size: 11, weight: .semibold))
-            Text(isPressing ? "抓取中" : "按住抓")
-                .font(.system(size: 12, weight: .medium))
-        }
-        .foregroundStyle(isPressing ? NaiwaTheme.goldDeep : .secondary)
-        .padding(.horizontal, 11)
-        .padding(.vertical, 8)
-        .background(
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .fill(isPressing ? NaiwaTheme.gold.opacity(0.18) : Color.primary.opacity(0.06))
-        )
-        .onHover { hovering in
-            isHovering = hovering
-            if hovering {
-                (isPressing ? NSCursor.closedHand : NSCursor.openHand).push()
-            } else {
-                isPressing = false
-                NSCursor.pop()
+        let rgb = preset.swatchRGB
+        let color = Color(red: rgb.0, green: rgb.1, blue: rgb.2)
+
+        Button(action: action) {
+            ZStack {
+                if isSelected {
+                    Circle()
+                        .strokeBorder(Color.primary.opacity(0.75), lineWidth: 1.8)
+                        .frame(width: 24, height: 24)
+                }
+                Circle()
+                    .fill(color)
+                    .frame(width: isSelected ? 17 : 19, height: isSelected ? 17 : 19)
+                    .overlay(
+                        Circle()
+                            .strokeBorder(Color.primary.opacity(0.15), lineWidth: 0.7)
+                    )
             }
+            .frame(width: 24, height: 24)
         }
-        .gesture(
-            DragGesture(minimumDistance: 0)
-                .onChanged { _ in
-                    if !isPressing {
-                        isPressing = true
-                        NSCursor.closedHand.set()
-                    }
-                }
-                .onEnded { _ in
-                    isPressing = false
-                    if isHovering {
-                        NSCursor.openHand.set()
-                    }
-                }
-        )
+        .buttonStyle(.plain)
+        .help(preset.title)
     }
 }
