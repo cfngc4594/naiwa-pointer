@@ -74,6 +74,7 @@ final class CursorManager: ObservableObject {
     }
 
     private var observers: [NSObjectProtocol] = []
+    private var waitPreviewCache: [NaiwaColorPreset: NSImage] = [:]
 
     private init() {
         let savedSize = UserDefaults.standard.double(forKey: Keys.cursorSize)
@@ -191,14 +192,20 @@ final class CursorManager: ObservableObject {
 
     func image(for slot: CursorSlotID) -> NSImage? {
         let preset = effectiveColor(for: slot)
-        // For Wait, composite recolored body/hands with the untouched rainbow beachball wheel
-        if slot == .wait, preset != .classicYellow,
-           let back = CursorSlotID.loadBundledImage(named: "naiwa_wait_back"),
-           let wheel = CursorSlotID.loadBundledImage(named: "naiwa_wait_wheel"),
-           let hands = CursorSlotID.loadBundledImage(named: "naiwa_wait_hands") {
-            let rBack = NaiwaColorizer.shared.recolor(image: back, cacheKey: "wait_back", preset: preset)
-            let rHands = NaiwaColorizer.shared.recolor(image: hands, cacheKey: "wait_hands", preset: preset)
-            return composeWaitPreview(back: rBack, wheel: wheel, hands: rHands)
+        // For Wait, composite recolored body/hands with the untouched rainbow beachball wheel (cached to avoid SwiftUI flicker)
+        if slot == .wait, preset != .classicYellow {
+            if let cached = waitPreviewCache[preset] {
+                return cached
+            }
+            if let back = CursorSlotID.loadBundledImage(named: "naiwa_wait_back"),
+               let wheel = CursorSlotID.loadBundledImage(named: "naiwa_wait_wheel"),
+               let hands = CursorSlotID.loadBundledImage(named: "naiwa_wait_hands") {
+                let rBack = NaiwaColorizer.shared.recolor(image: back, cacheKey: "wait_back", preset: preset)
+                let rHands = NaiwaColorizer.shared.recolor(image: hands, cacheKey: "wait_hands", preset: preset)
+                let composed = composeWaitPreview(back: rBack, wheel: wheel, hands: rHands)
+                waitPreviewCache[preset] = composed
+                return composed
+            }
         }
         guard let base = slot.bundledImage() else { return nil }
         return NaiwaColorizer.shared.recolor(image: base, cacheKey: slot.rawValue, preset: preset)
