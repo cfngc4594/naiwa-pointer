@@ -60,9 +60,6 @@ final class CursorManager: ObservableObject {
         }
     }
 
-    /// Optional user-imported custom PNG paths per slot.
-    @Published var customImagePaths: [CursorSlotID: String] = [:]
-
     @Published var statusMessage: String = "准备就绪"
     @Published var lastAppliedDate: Date?
 
@@ -193,9 +190,6 @@ final class CursorManager: ObservableObject {
     }
 
     func image(for slot: CursorSlotID) -> NSImage? {
-        if let path = customImagePaths[slot], let img = NSImage(contentsOfFile: path) {
-            return img
-        }
         let preset = effectiveColor(for: slot)
         // For Wait, composite recolored body/hands with the untouched rainbow beachball wheel
         if slot == .wait, preset != .classicYellow,
@@ -274,9 +268,8 @@ final class CursorManager: ObservableObject {
         let scaled = CGFloat(cursorSize) * slot.sizeMultiplier
         let size = CGSize(width: scaled.rounded(), height: scaled.rounded())
 
-        // Use native 24-frame spinning rainbow wheel animation for .wait unless user imported a custom static PNG
+        // Use native 24-frame spinning rainbow wheel animation for .wait
         if slot == .wait,
-           customImagePaths[slot] == nil,
            let back = CursorSlotID.loadBundledImage(named: "naiwa_wait_back"),
            let wheel = CursorSlotID.loadBundledImage(named: "naiwa_wait_wheel"),
            let hands = CursorSlotID.loadBundledImage(named: "naiwa_wait_hands") {
@@ -328,25 +321,6 @@ final class CursorManager: ObservableObject {
         }
         NSCursor.arrow.set()
         statusMessage = "已恢复系统默认光标"
-    }
-
-    func importCustomImage(for slot: CursorSlotID, from url: URL) {
-        guard NSImage(contentsOf: url) != nil else { return }
-        customImagePaths[slot] = url.path
-        if isNaiwaEnabled && enabledSlots.contains(slot) {
-            apply(slot: slot)
-            NSCursor.arrow.set()
-        }
-        statusMessage = "已更新「\(slot.title)」自定义图片"
-    }
-
-    func resetCustomImage(for slot: CursorSlotID) {
-        customImagePaths.removeValue(forKey: slot)
-        if isNaiwaEnabled && enabledSlots.contains(slot) {
-            apply(slot: slot)
-            NSCursor.arrow.set()
-        }
-        statusMessage = "已恢复「\(slot.title)」奶蛙原图"
     }
 
     func handleAppTermination() {

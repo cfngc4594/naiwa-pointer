@@ -1,6 +1,5 @@
 import SwiftUI
 import AppKit
-import UniformTypeIdentifiers
 
 struct ContentView: View {
     @ObservedObject var manager: CursorManager
@@ -100,7 +99,6 @@ struct ContentView: View {
         let slot = selectedSlot
         let isSlotOn = manager.isSlotEnabled(slot)
         let overridePreset = manager.slotColorOverrides[slot]
-        let hasCustomImage = manager.customImagePaths[slot] != nil
 
         return VStack(alignment: .leading, spacing: 12) {
             // Header row: preview + title + direct enable switch
@@ -176,39 +174,6 @@ struct ContentView: View {
                             manager.setColorOverride(preset, for: slot)
                         }
                     }
-                }
-            }
-
-            // Custom PNG action
-            HStack(spacing: 8) {
-                Button {
-                    pickCustomPNG(for: slot)
-                } label: {
-                    Text(hasCustomImage ? "更换图片…" : "自定义 PNG…")
-                        .font(.system(size: 11.5, weight: .medium))
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 5)
-                        .background(
-                            RoundedRectangle(cornerRadius: 7, style: .continuous)
-                                .fill(Color.primary.opacity(0.07))
-                        )
-                }
-                .buttonStyle(.plain)
-
-                if hasCustomImage {
-                    Button {
-                        manager.resetCustomImage(for: slot)
-                    } label: {
-                        Text("还原")
-                            .font(.system(size: 11.5, weight: .medium))
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 5)
-                            .background(
-                                RoundedRectangle(cornerRadius: 7, style: .continuous)
-                                    .fill(Color.primary.opacity(0.07))
-                            )
-                    }
-                    .buttonStyle(.plain)
                 }
             }
         }
@@ -293,19 +258,6 @@ struct ContentView: View {
                     .controlSize(.mini)
                     .tint(NaiwaTheme.gold)
             }
-        }
-    }
-
-    // MARK: - Helpers
-
-    private func pickCustomPNG(for slot: CursorSlotID) {
-        let panel = NSOpenPanel()
-        panel.title = "选择「\(slot.title)」自定义光标图片 (建议透明 PNG)"
-        panel.allowedContentTypes = [.png, .tiff, .icns]
-        panel.allowsMultipleSelection = false
-        panel.canChooseDirectories = false
-        if panel.runModal() == .OK, let url = panel.url {
-            manager.importCustomImage(for: slot, from: url)
         }
     }
 }
