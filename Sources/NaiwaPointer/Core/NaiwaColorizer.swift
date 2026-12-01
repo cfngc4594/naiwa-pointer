@@ -4,10 +4,16 @@ import CoreGraphics
 
 enum NaiwaColorPreset: String, CaseIterable, Identifiable, Codable {
     case classicYellow
-    case matchaGreen
+    case grapefruitOrange
+    case cherryRed
     case peachPink
-    case blueberryBlue
+    case magentaBerry
     case taroPurple
+    case blueberryBlue
+    case mintCyan
+    case matchaGreen
+    case caramelBrown
+    case cloudWhite
     case obsidianBlack
 
     var id: String { rawValue }
@@ -15,10 +21,16 @@ enum NaiwaColorPreset: String, CaseIterable, Identifiable, Codable {
     var title: String {
         switch self {
         case .classicYellow: return "奶黄"
-        case .matchaGreen: return "抹茶"
+        case .grapefruitOrange: return "西柚"
+        case .cherryRed: return "樱桃"
         case .peachPink: return "蜜桃"
-        case .blueberryBlue: return "冰蓝"
+        case .magentaBerry: return "莓紫"
         case .taroPurple: return "芋泥"
+        case .blueberryBlue: return "冰蓝"
+        case .mintCyan: return "薄荷"
+        case .matchaGreen: return "抹茶"
+        case .caramelBrown: return "焦糖"
+        case .cloudWhite: return "奶白"
         case .obsidianBlack: return "黑曜"
         }
     }
@@ -27,10 +39,16 @@ enum NaiwaColorPreset: String, CaseIterable, Identifiable, Codable {
     var swatchRGB: (Double, Double, Double) {
         switch self {
         case .classicYellow: return (0.96, 0.74, 0.14)
-        case .matchaGreen: return (0.45, 0.76, 0.36)
-        case .peachPink: return (0.96, 0.54, 0.64)
+        case .grapefruitOrange: return (0.97, 0.48, 0.22)
+        case .cherryRed: return (0.90, 0.28, 0.34)
+        case .peachPink: return (0.96, 0.54, 0.68)
+        case .magentaBerry: return (0.84, 0.38, 0.76)
+        case .taroPurple: return (0.66, 0.50, 0.92)
         case .blueberryBlue: return (0.36, 0.70, 0.95)
-        case .taroPurple: return (0.68, 0.52, 0.92)
+        case .mintCyan: return (0.28, 0.80, 0.72)
+        case .matchaGreen: return (0.45, 0.76, 0.36)
+        case .caramelBrown: return (0.68, 0.45, 0.26)
+        case .cloudWhite: return (0.92, 0.91, 0.88)
         case .obsidianBlack: return (0.24, 0.25, 0.28)
         }
     }
@@ -38,10 +56,16 @@ enum NaiwaColorPreset: String, CaseIterable, Identifiable, Codable {
     var targetHueDegrees: Double {
         switch self {
         case .classicYellow: return 42.0
-        case .matchaGreen: return 112.0
-        case .peachPink: return 345.0
+        case .grapefruitOrange: return 18.0
+        case .cherryRed: return 356.0
+        case .peachPink: return 336.0
+        case .magentaBerry: return 305.0
+        case .taroPurple: return 268.0
         case .blueberryBlue: return 205.0
-        case .taroPurple: return 272.0
+        case .mintCyan: return 166.0
+        case .matchaGreen: return 110.0
+        case .caramelBrown: return 28.0
+        case .cloudWhite: return 40.0
         case .obsidianBlack: return 220.0
         }
     }
@@ -49,10 +73,16 @@ enum NaiwaColorPreset: String, CaseIterable, Identifiable, Codable {
     var saturationScale: Double {
         switch self {
         case .classicYellow: return 1.0
-        case .matchaGreen: return 0.72
-        case .peachPink: return 0.62
+        case .grapefruitOrange: return 0.90
+        case .cherryRed: return 0.82
+        case .peachPink: return 0.58
+        case .magentaBerry: return 0.62
+        case .taroPurple: return 0.54
         case .blueberryBlue: return 0.72
-        case .taroPurple: return 0.56
+        case .mintCyan: return 0.68
+        case .matchaGreen: return 0.72
+        case .caramelBrown: return 0.62
+        case .cloudWhite: return 0.10
         case .obsidianBlack: return 0.12
         }
     }
@@ -60,10 +90,16 @@ enum NaiwaColorPreset: String, CaseIterable, Identifiable, Codable {
     var valueScale: Double {
         switch self {
         case .classicYellow: return 1.0
-        case .matchaGreen: return 0.96
+        case .grapefruitOrange: return 1.00
+        case .cherryRed: return 0.95
         case .peachPink: return 1.02
-        case .blueberryBlue: return 1.00
+        case .magentaBerry: return 0.95
         case .taroPurple: return 0.98
+        case .blueberryBlue: return 1.00
+        case .mintCyan: return 0.96
+        case .matchaGreen: return 0.96
+        case .caramelBrown: return 0.66
+        case .cloudWhite: return 1.06
         case .obsidianBlack: return 0.38
         }
     }

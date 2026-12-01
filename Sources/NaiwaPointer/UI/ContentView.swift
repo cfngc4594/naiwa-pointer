@@ -287,17 +287,21 @@ struct ContentView: View {
             Divider()
                 .opacity(0.45)
 
-            // Naiwa color swatch selector
+            // Naiwa 12-color swatch selector
             HStack(spacing: 10) {
                 HStack(spacing: 6) {
                     Image(systemName: "paintpalette.fill")
                         .font(.system(size: 12, weight: .medium))
                         .foregroundStyle(activeAccent)
-                    Text("奶蛙换色")
+                    Text("配色")
                         .font(.system(size: 12.5, weight: .medium))
+                    Text(manager.colorPreset.title)
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(.secondary)
+                        .frame(width: 30, alignment: .leading)
                 }
 
-                HStack(spacing: 7) {
+                HStack(spacing: 8) {
                     ForEach(NaiwaColorPreset.allCases) { preset in
                         let selected = manager.colorPreset == preset
                         let rgb = preset.swatchRGB
@@ -308,32 +312,25 @@ struct ContentView: View {
                                 manager.colorPreset = preset
                             }
                         } label: {
-                            HStack(spacing: 5) {
+                            ZStack {
+                                if selected {
+                                    Circle()
+                                        .strokeBorder(swatchColor, lineWidth: 2)
+                                        .frame(width: 24, height: 24)
+                                }
                                 Circle()
                                     .fill(swatchColor)
-                                    .frame(width: 12, height: 12)
+                                    .frame(width: selected ? 17 : 18, height: selected ? 17 : 18)
                                     .overlay(
                                         Circle()
-                                            .strokeBorder(Color.white.opacity(0.6), lineWidth: 1)
+                                            .strokeBorder(Color.primary.opacity(0.14), lineWidth: 0.8)
                                     )
-                                    .shadow(color: swatchColor.opacity(0.4), radius: 2, y: 1)
-
-                                Text(preset.title)
-                                    .font(.system(size: 11.5, weight: selected ? .semibold : .medium))
-                                    .foregroundStyle(selected ? .primary : .secondary)
+                                    .shadow(color: swatchColor.opacity(selected ? 0.45 : 0.2), radius: selected ? 3 : 1, y: 1)
                             }
-                            .padding(.horizontal, 9)
-                            .padding(.vertical, 5)
-                            .background(
-                                Capsule(style: .continuous)
-                                    .fill(selected ? swatchColor.opacity(0.18) : Color.primary.opacity(0.05))
-                            )
-                            .overlay(
-                                Capsule(style: .continuous)
-                                    .strokeBorder(selected ? swatchColor.opacity(0.65) : Color.clear, lineWidth: 1.2)
-                            )
+                            .frame(width: 24, height: 24)
                         }
                         .buttonStyle(.plain)
+                        .help(preset.title)
                     }
                 }
 

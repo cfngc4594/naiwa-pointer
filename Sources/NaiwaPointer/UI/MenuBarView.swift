@@ -78,7 +78,7 @@ struct MenuBarView: View {
                         .foregroundStyle(.secondary)
                 }
 
-                HStack(spacing: 8) {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 6), spacing: 7) {
                     ForEach(NaiwaColorPreset.allCases) { preset in
                         let selected = manager.colorPreset == preset
                         let rgb = preset.swatchRGB
@@ -98,7 +98,6 @@ struct MenuBarView: View {
                         .buttonStyle(.plain)
                         .help(preset.title)
                     }
-                    Spacer()
                 }
             }
 
