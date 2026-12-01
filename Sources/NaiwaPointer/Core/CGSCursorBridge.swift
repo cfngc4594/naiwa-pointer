@@ -135,14 +135,21 @@ final class CGSCursorBridge {
 
         backupIfNeeded(cursorName: cursorName)
 
-        // Render crisp 1x and 2x CGImages for sharp Retina display rendering
-        guard let img1x = renderCGImage(from: sourceImage, pixelSize: CGSize(width: pointSize.width, height: pointSize.height)),
-              let img2x = renderCGImage(from: sourceImage, pixelSize: CGSize(width: pointSize.width * 2, height: pointSize.height * 2)) else {
-            return false
+        // Render crisp 1x, 2x, 3x, 4x CGImages (matching macOS native imgs=4) so cursors stay razor-sharp
+        // even under Retina scaling, Accessibility pointer zoom, or "Shake mouse pointer to locate".
+        let scales: [CGFloat] = [1, 2, 3, 4]
+        var renderedImages: [CGImage] = []
+        renderedImages.reserveCapacity(scales.count)
+        for scale in scales {
+            let pxSize = CGSize(width: pointSize.width * scale, height: pointSize.height * scale)
+            guard let img = renderCGImage(from: sourceImage, pixelSize: pxSize) else {
+                return false
+            }
+            renderedImages.append(img)
         }
 
         let cid = mainCID()
-        let images = [img1x, img2x] as CFArray
+        let images = renderedImages as CFArray
         let hotSpot = CGPoint(
             x: (normalizedHotSpot.x * pointSize.width).rounded(),
             y: (normalizedHotSpot.y * pointSize.height).rounded()
