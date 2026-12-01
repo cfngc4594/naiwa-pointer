@@ -280,7 +280,7 @@ final class CGSCursorBridge {
                 cid,
                 $0,
                 true,   // setGlobally
-                true,   // instantly
+                false,  // instantly = false so registering 16 slots never flashes each cursor on screen
                 1,      // frameCount
                 images,
                 pointSize,
@@ -345,7 +345,7 @@ final class CGSCursorBridge {
                 cid,
                 $0,
                 true,
-                true,
+                false,
                 frameCount,
                 images,
                 pointSize,
@@ -383,7 +383,7 @@ final class CGSCursorBridge {
                     cid,
                     $0,
                     true,
-                    true,
+                    false,
                     backup.frameCount,
                     images,
                     backup.size,
