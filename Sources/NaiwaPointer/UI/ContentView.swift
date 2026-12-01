@@ -309,6 +309,7 @@ struct ContentView: View {
                             selectedSlot = slot
                         }
                     }
+                    .equatable()
                 }
             }
             Spacer(minLength: 0)
@@ -318,13 +319,21 @@ struct ContentView: View {
 
 // MARK: - Refined Cursor Tile
 
-private struct CursorTile: View {
+private struct CursorTile: View, Equatable {
     let slot: CursorSlotID
     let image: NSImage?
     let isSelected: Bool
     let isEnabled: Bool
     let overrideColor: NaiwaColorPreset?
     let onSelect: () -> Void
+
+    static func == (lhs: CursorTile, rhs: CursorTile) -> Bool {
+        lhs.slot == rhs.slot &&
+        lhs.isSelected == rhs.isSelected &&
+        lhs.isEnabled == rhs.isEnabled &&
+        lhs.overrideColor == rhs.overrideColor &&
+        lhs.image === rhs.image
+    }
 
     @Environment(\.colorScheme) private var colorScheme
     @State private var isHovered = false

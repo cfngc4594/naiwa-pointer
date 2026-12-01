@@ -21,7 +21,7 @@ final class CursorManager: ObservableObject {
         didSet {
             UserDefaults.standard.set(cursorSize, forKey: Keys.cursorSize)
             if isNaiwaEnabled {
-                applyAllEnabledCursors()
+                scheduleDebouncedApplyAll()
             }
         }
     }
@@ -36,9 +36,12 @@ final class CursorManager: ObservableObject {
         didSet {
             UserDefaults.standard.set(colorPreset.rawValue, forKey: Keys.colorPreset)
             if isNaiwaEnabled {
-                applyAllEnabledCursors()
+                // Only re-apply slots that actually follow the global color (skip slots with individual overrides)
+                for slot in CursorSlotID.allCases where enabledSlots.contains(slot) && slotColorOverrides[slot] == nil {
+                    apply(slot: slot)
+                }
+                NSCursor.arrow.set()
             }
-            statusMessage = "全局配色已切换为「\(colorPreset.title)」"
         }
     }
 
@@ -54,14 +57,10 @@ final class CursorManager: ObservableObject {
         didSet {
             let raw = enabledSlots.map(\.rawValue)
             UserDefaults.standard.set(raw, forKey: Keys.enabledSlots)
-            if isNaiwaEnabled {
-                syncSlotStates()
-            }
         }
     }
 
-    @Published var statusMessage: String = "准备就绪"
-    @Published var lastAppliedDate: Date?
+    private var debounceTask: Task<Void, Never>?
 
     private enum Keys {
         static let isEnabled = "naiwa.isEnabled"
@@ -170,11 +169,11 @@ final class CursorManager: ObservableObject {
 
     func setColorOverride(_ preset: NaiwaColorPreset?, for slot: CursorSlotID) {
         if let preset {
+            if slotColorOverrides[slot] == preset { return }
             slotColorOverrides[slot] = preset
-            statusMessage = "「\(slot.title)」已单独设为\(preset.title)"
         } else {
+            if slotColorOverrides[slot] == nil { return }
             slotColorOverrides.removeValue(forKey: slot)
-            statusMessage = "「\(slot.title)」已恢复跟随全局配色"
         }
         if isNaiwaEnabled && enabledSlots.contains(slot) {
             apply(slot: slot)
@@ -183,11 +182,15 @@ final class CursorManager: ObservableObject {
     }
 
     func clearAllColorOverrides() {
+        let affected = Array(slotColorOverrides.keys)
+        guard !affected.isEmpty else { return }
         slotColorOverrides.removeAll()
         if isNaiwaEnabled {
-            applyAllEnabledCursors()
+            for slot in affected where enabledSlots.contains(slot) {
+                apply(slot: slot)
+            }
+            NSCursor.arrow.set()
         }
-        statusMessage = "所有光标已统一跟随全局「\(colorPreset.title)」"
     }
 
     func image(for slot: CursorSlotID) -> NSImage? {
@@ -234,8 +237,16 @@ final class CursorManager: ObservableObject {
     func toggleSlot(_ slot: CursorSlotID) {
         if enabledSlots.contains(slot) {
             enabledSlots.remove(slot)
+            if isNaiwaEnabled {
+                restore(slot: slot)
+                NSCursor.arrow.set()
+            }
         } else {
             enabledSlots.insert(slot)
+            if isNaiwaEnabled {
+                apply(slot: slot)
+                NSCursor.arrow.set()
+            }
         }
     }
 
@@ -243,18 +254,21 @@ final class CursorManager: ObservableObject {
         isNaiwaEnabled.toggle()
     }
 
-    func applyAllEnabledCursors() {
-        guard CGSCursorBridge.shared.isAvailable else {
-            statusMessage = "无法加载 CoreGraphics 光标接口"
-            return
+    private func scheduleDebouncedApplyAll() {
+        debounceTask?.cancel()
+        debounceTask = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(80))
+            guard !Task.isCancelled, let self, self.isNaiwaEnabled else { return }
+            self.applyAllEnabledCursors()
         }
+    }
 
-        var appliedCount = 0
+    func applyAllEnabledCursors() {
+        guard CGSCursorBridge.shared.isAvailable else { return }
+
         for slot in CursorSlotID.allCases {
             if enabledSlots.contains(slot) {
-                if apply(slot: slot) {
-                    appliedCount += 1
-                }
+                apply(slot: slot)
             } else {
                 restore(slot: slot)
             }
@@ -262,12 +276,6 @@ final class CursorManager: ObservableObject {
 
         // Nudge active arrow cursor so the change is visible immediately
         NSCursor.arrow.set()
-        lastAppliedDate = Date()
-        statusMessage = "已应用 \(appliedCount) 组奶蛙光标"
-    }
-
-    private func syncSlotStates() {
-        applyAllEnabledCursors()
     }
 
     @discardableResult
@@ -323,11 +331,11 @@ final class CursorManager: ObservableObject {
     }
 
     func restoreAllSystemCursors() {
+        debounceTask?.cancel()
         for slot in CursorSlotID.allCases {
             restore(slot: slot)
         }
         NSCursor.arrow.set()
-        statusMessage = "已恢复系统默认光标"
     }
 
     func handleAppTermination() {
