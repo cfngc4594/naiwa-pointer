@@ -8,77 +8,147 @@ private enum ColorScope: String, CaseIterable {
 
 struct ContentView: View {
     @ObservedObject var manager: CursorManager
+    @Environment(\.colorScheme) private var colorScheme
     @State private var selectedSlot: CursorSlotID = .arrow
     @State private var colorScope: ColorScope = .all
 
-    private let gridColumns = Array(repeating: GridItem(.flexible(), spacing: 8), count: 4)
-    private let colorColumns = Array(repeating: GridItem(.flexible(), spacing: 10), count: 6)
+    private let gridColumns = Array(repeating: GridItem(.flexible(), spacing: 10), count: 4)
+    private let colorColumns = Array(repeating: GridItem(.flexible(), spacing: 9), count: 6)
+
+    /// Smooth binding without discrete tick marks on the macOS slider.
+    private var smoothSizeBinding: Binding<Double> {
+        Binding(
+            get: { manager.cursorSize },
+            set: { newVal in
+                let snapped = (newVal / 2.0).rounded() * 2.0
+                if abs(snapped - manager.cursorSize) >= 2.0 {
+                    manager.cursorSize = snapped
+                }
+            }
+        )
+    }
 
     var body: some View {
         ZStack(alignment: .topTrailing) {
+            // Refined layered macOS canvas
             VisualEffectBackground(material: .underWindowBackground, blendingMode: .behindWindow)
                 .ignoresSafeArea()
 
-            HStack(spacing: 0) {
-                // Left: Airy minimal sidebar
-                sidebarPane
-                    .frame(width: 226)
-                    .frame(maxHeight: .infinity)
-                    .background(Color.primary.opacity(0.02))
+            // Subtle top-down ambient sheen for depth
+            LinearGradient(
+                colors: [
+                    colorScheme == .dark ? Color.white.opacity(0.03) : Color.white.opacity(0.35),
+                    Color.clear
+                ],
+                startPoint: .top,
+                endPoint: .center
+            )
+            .ignoresSafeArea()
 
-                Divider().opacity(0.45)
+            HStack(spacing: 12) {
+                // Left: Floating macOS Tahoe-style frosted sidebar card
+                sidebarCard
+                    .frame(width: 232)
+                    .padding(.top, 38)
+                    .padding(.leading, 12)
+                    .padding(.bottom, 12)
 
-                // Right: Pure borderless 3x4 cursor grid
+                // Right: Airy 3x4 cursor gallery
                 cursorGridPane
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .padding(.top, 42)
+                    .padding(.trailing, 14)
+                    .padding(.bottom, 12)
             }
             .ignoresSafeArea(.container, edges: .top)
 
-            // Master switch aligned flush with macOS traffic lights at top-right
-            HStack(spacing: 7) {
-                Circle()
-                    .fill(manager.isNaiwaEnabled ? NaiwaTheme.mint : Color.secondary.opacity(0.35))
-                    .frame(width: 6, height: 6)
-                Text(manager.isNaiwaEnabled ? "已开启" : "系统默认")
-                    .font(.system(size: 11.5))
-                    .foregroundStyle(.secondary)
-                Toggle("", isOn: $manager.isNaiwaEnabled)
-                    .labelsHidden()
-                    .toggleStyle(.switch)
-                    .controlSize(.mini)
-                    .tint(NaiwaTheme.gold)
-            }
-            .padding(.top, 6)
-            .padding(.trailing, 14)
-            .ignoresSafeArea(.container, edges: .top)
+            // Crafted pill toggle flush with macOS traffic lights
+            masterStatusPill
+                .padding(.top, 7)
+                .padding(.trailing, 14)
+                .ignoresSafeArea(.container, edges: .top)
         }
-        .frame(width: 740, height: 422)
+        .frame(width: 760, height: 444)
     }
 
-    // MARK: - Left Sidebar
+    // MARK: - Top-Right Master Pill
 
-    private var sidebarPane: some View {
+    private var masterStatusPill: some View {
+        let isOn = manager.isNaiwaEnabled
+        let isDark = colorScheme == .dark
+        let pillFill: Color = isOn
+            ? (isDark ? Color.white.opacity(0.11) : Color.white.opacity(0.85))
+            : (isDark ? Color.white.opacity(0.055) : Color.black.opacity(0.05))
+        let pillStroke: Color = isOn
+            ? (isDark ? Color.white.opacity(0.18) : Color.black.opacity(0.10))
+            : (isDark ? Color.white.opacity(0.08) : Color.black.opacity(0.06))
+
+        return Button {
+            withAnimation(.spring(response: 0.28, dampingFraction: 0.82)) {
+                manager.toggleMaster()
+            }
+        } label: {
+            HStack(spacing: 7) {
+                Circle()
+                    .fill(isOn ? NaiwaTheme.mint : Color.secondary.opacity(0.45))
+                    .frame(width: 6.5, height: 6.5)
+                    .shadow(color: isOn ? NaiwaTheme.mint.opacity(0.7) : .clear, radius: 3)
+
+                Text(isOn ? "奶蛙已开启" : "系统默认")
+                    .font(.system(size: 11.5, weight: .medium))
+                    .foregroundStyle(isOn ? .primary : .secondary)
+            }
+            .padding(.horizontal, 11)
+            .frame(height: 24)
+            .background(Capsule(style: .continuous).fill(pillFill))
+            .overlay(Capsule(style: .continuous).strokeBorder(pillStroke, lineWidth: 0.75))
+        }
+        .buttonStyle(.plain)
+        .help(isOn ? "点击恢复系统默认光标" : "点击启用奶蛙光标")
+    }
+
+    // MARK: - Left Floating Sidebar Card
+
+    private var sidebarCard: some View {
         let slot = selectedSlot
         let isSlotOn = manager.isSlotEnabled(slot)
         let overridePreset = manager.slotColorOverrides[slot]
+        let effectivePreset = manager.effectiveColor(for: slot)
+        let rgb = effectivePreset.swatchRGB
+        let subtleTint = Color(red: rgb.0, green: rgb.1, blue: rgb.2)
 
-        return VStack(alignment: .leading, spacing: 22) {
+        return VStack(alignment: .leading, spacing: 0) {
             // 1. Selected cursor header
-            HStack(spacing: 11) {
-                if let img = manager.image(for: slot) {
-                    Image(nsImage: img)
-                        .resizable()
-                        .interpolation(.high)
-                        .aspectRatio(contentMode: .fit)
-                        .frame(width: 44, height: 44)
-                        .opacity(isSlotOn ? 1.0 : 0.38)
-                        .hoverCursor(slot.previewNSCursor)
+            HStack(spacing: 12) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .fill(
+                            RadialGradient(
+                                colors: [subtleTint.opacity(0.16), Color.primary.opacity(0.04)],
+                                center: .center,
+                                startRadius: 4,
+                                endRadius: 32
+                            )
+                        )
+                    if let img = manager.image(for: slot) {
+                        Image(nsImage: img)
+                            .resizable()
+                            .interpolation(.high)
+                            .aspectRatio(contentMode: .fit)
+                            .frame(width: 40, height: 40)
+                            .shadow(color: Color.black.opacity(0.18), radius: 4, y: 2)
+                            .opacity(isSlotOn ? 1.0 : 0.35)
+                    }
                 }
+                .frame(width: 50, height: 50)
+                .hoverCursor(slot.previewNSCursor)
 
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: 3) {
                     Text(slot.title)
                         .font(.system(size: 14, weight: .semibold))
-                    Text(overridePreset.map { "\($0.title) · 单独" } ?? manager.colorPreset.title)
+                        .foregroundStyle(.primary)
+
+                    Text(overridePreset.map { "\($0.title) · 单独" } ?? "跟随\(manager.colorPreset.title)")
                         .font(.system(size: 11))
                         .foregroundStyle(.secondary)
                 }
@@ -92,13 +162,14 @@ struct ContentView: View {
                 .labelsHidden()
                 .toggleStyle(.switch)
                 .controlSize(.mini)
-                .tint(NaiwaTheme.gold)
             }
 
-            Divider().opacity(0.45)
+            Divider()
+                .opacity(0.35)
+                .padding(.vertical, 16)
 
-            // 2. Unified single color palette (All / Current)
-            VStack(alignment: .leading, spacing: 11) {
+            // 2. Unified 12-color palette
+            VStack(alignment: .leading, spacing: 12) {
                 HStack(spacing: 6) {
                     Text("配色")
                         .font(.system(size: 12, weight: .medium))
@@ -110,16 +181,19 @@ struct ContentView: View {
                         ForEach(ColorScope.allCases, id: \.self) { scope in
                             let active = colorScope == scope
                             Button {
-                                colorScope = scope
+                                withAnimation(.easeOut(duration: 0.16)) {
+                                    colorScope = scope
+                                }
                             } label: {
                                 Text(scope.rawValue)
                                     .font(.system(size: 10.5, weight: active ? .semibold : .regular))
                                     .foregroundStyle(active ? .primary : .secondary)
-                                    .padding(.horizontal, 7)
+                                    .padding(.horizontal, 8)
                                     .padding(.vertical, 3)
                                     .background(
-                                        RoundedRectangle(cornerRadius: 5, style: .continuous)
-                                            .fill(active ? Color.primary.opacity(0.11) : Color.clear)
+                                        RoundedRectangle(cornerRadius: 5.5, style: .continuous)
+                                            .fill(active ? (colorScheme == .dark ? Color.white.opacity(0.12) : Color.white.opacity(0.9)) : Color.clear)
+                                            .shadow(color: active ? Color.black.opacity(0.10) : .clear, radius: 1.5, y: 0.5)
                                     )
                             }
                             .buttonStyle(.plain)
@@ -127,8 +201,8 @@ struct ContentView: View {
                     }
                     .padding(2)
                     .background(
-                        RoundedRectangle(cornerRadius: 7, style: .continuous)
-                            .fill(Color.primary.opacity(0.04))
+                        RoundedRectangle(cornerRadius: 7.5, style: .continuous)
+                            .fill(Color.primary.opacity(0.055))
                     )
                 }
 
@@ -139,42 +213,49 @@ struct ContentView: View {
                             case .all:
                                 return manager.colorPreset == preset
                             case .single:
-                                return manager.effectiveColor(for: slot) == preset
+                                return effectivePreset == preset
                             }
                         }()
 
                         ColorSwatchDot(preset: preset, isSelected: selected) {
-                            switch colorScope {
-                            case .all:
-                                manager.colorPreset = preset
-                            case .single:
-                                manager.setColorOverride(preset, for: slot)
+                            withAnimation(.easeOut(duration: 0.15)) {
+                                switch colorScope {
+                                case .all:
+                                    manager.colorPreset = preset
+                                case .single:
+                                    manager.setColorOverride(preset, for: slot)
+                                }
                             }
                         }
                     }
                 }
 
-                // Subtle reset action only when needed
                 if colorScope == .all && !manager.slotColorOverrides.isEmpty {
                     Button("全部统一为\(manager.colorPreset.title)") {
                         manager.clearAllColorOverrides()
                     }
                     .buttonStyle(.plain)
-                    .font(.system(size: 11))
+                    .font(.system(size: 11, weight: .medium))
                     .foregroundStyle(.secondary)
+                    .padding(.top, 2)
                 } else if colorScope == .single && overridePreset != nil {
                     Button("恢复跟随全局") {
                         manager.setColorOverride(nil, for: slot)
                     }
                     .buttonStyle(.plain)
-                    .font(.system(size: 11))
+                    .font(.system(size: 11, weight: .medium))
                     .foregroundStyle(.secondary)
+                    .padding(.top, 2)
                 }
             }
 
-            Divider().opacity(0.45)
+            Spacer(minLength: 16)
 
-            // 3. Clean single size slider
+            Divider()
+                .opacity(0.35)
+                .padding(.bottom, 14)
+
+            // 3. Silky-smooth tickless size slider anchored cleanly at bottom
             VStack(alignment: .leading, spacing: 8) {
                 HStack {
                     Text("尺寸")
@@ -183,25 +264,39 @@ struct ContentView: View {
                     Spacer()
                     Text("\(Int(manager.cursorSize)) pt")
                         .font(.system(size: 11, weight: .medium, design: .monospaced))
-                        .foregroundStyle(.tertiary)
+                        .foregroundStyle(.secondary)
                 }
 
-                Slider(value: $manager.cursorSize, in: 32...80, step: 2)
-                    .tint(NaiwaTheme.gold)
+                Slider(value: smoothSizeBinding, in: 32...80)
+                    .controlSize(.small)
             }
-
-            Spacer(minLength: 0)
         }
-        .padding(.horizontal, 18)
-        .padding(.top, 40) // Clean clearance below traffic lights
-        .padding(.bottom, 18)
+        .padding(16)
+        .background(
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .fill(colorScheme == .dark ? Color.white.opacity(0.045) : Color.white.opacity(0.55))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .strokeBorder(
+                    LinearGradient(
+                        colors: [
+                            colorScheme == .dark ? Color.white.opacity(0.12) : Color.white.opacity(0.85),
+                            colorScheme == .dark ? Color.white.opacity(0.04) : Color.black.opacity(0.06)
+                        ],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    ),
+                    lineWidth: 0.75
+                )
+        )
     }
 
-    // MARK: - Right Borderless 3x4 Grid
+    // MARK: - Right 3x4 Cursor Grid
 
     private var cursorGridPane: some View {
         VStack(spacing: 0) {
-            LazyVGrid(columns: gridColumns, spacing: 8) {
+            LazyVGrid(columns: gridColumns, spacing: 10) {
                 ForEach(CursorSlotID.allCases) { slot in
                     CursorTile(
                         slot: slot,
@@ -210,19 +305,18 @@ struct ContentView: View {
                         isEnabled: manager.isSlotEnabled(slot),
                         overrideColor: manager.slotColorOverrides[slot]
                     ) {
-                        selectedSlot = slot
+                        withAnimation(.easeOut(duration: 0.16)) {
+                            selectedSlot = slot
+                        }
                     }
                 }
             }
             Spacer(minLength: 0)
         }
-        .padding(.horizontal, 16)
-        .padding(.top, 36) // Symmetrical top clearance with traffic lights & top-right toggle
-        .padding(.bottom, 16)
     }
 }
 
-// MARK: - Borderless Airy Cursor Tile
+// MARK: - Refined Cursor Tile
 
 private struct CursorTile: View {
     let slot: CursorSlotID
@@ -232,6 +326,7 @@ private struct CursorTile: View {
     let overrideColor: NaiwaColorPreset?
     let onSelect: () -> Void
 
+    @Environment(\.colorScheme) private var colorScheme
     @State private var isHovered = false
 
     var body: some View {
@@ -244,11 +339,17 @@ private struct CursorTile: View {
                                 .resizable()
                                 .interpolation(.high)
                                 .aspectRatio(contentMode: .fit)
-                                .frame(width: 72, height: 72)
-                                .saturation(isEnabled ? 1.0 : 0.15)
-                                .opacity(isEnabled ? 1.0 : 0.36)
+                                .frame(width: 70, height: 70)
+                                .shadow(
+                                    color: Color.black.opacity(isSelected ? 0.24 : (isHovered ? 0.18 : 0.10)),
+                                    radius: isSelected ? 7 : 4,
+                                    y: isSelected ? 4 : 2
+                                )
+                                .scaleEffect(isHovered ? 1.04 : 1.0)
+                                .saturation(isEnabled ? 1.0 : 0.12)
+                                .opacity(isEnabled ? 1.0 : 0.34)
                         } else {
-                            Color.clear.frame(width: 72, height: 72)
+                            Color.clear.frame(width: 70, height: 70)
                         }
                     }
                     .frame(maxWidth: .infinity)
@@ -265,7 +366,7 @@ private struct CursorTile: View {
                 }
 
                 Text(slot.title)
-                    .font(.system(size: 11.5, weight: isSelected ? .semibold : .regular))
+                    .font(.system(size: 11.5, weight: isSelected ? .medium : .regular))
                     .foregroundStyle(isEnabled ? (isSelected ? .primary : .secondary) : .tertiary)
                     .lineLimit(1)
             }
@@ -273,19 +374,43 @@ private struct CursorTile: View {
             .padding(.vertical, 10)
             .frame(maxWidth: .infinity)
             .background(
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .fill(isSelected ? Color.primary.opacity(0.09) : (isHovered ? Color.primary.opacity(0.045) : Color.clear))
+                RoundedRectangle(cornerRadius: 13, style: .continuous)
+                    .fill(tileFill)
             )
             .overlay(
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .strokeBorder(isSelected ? Color.primary.opacity(0.18) : Color.clear, lineWidth: 1)
+                RoundedRectangle(cornerRadius: 13, style: .continuous)
+                    .strokeBorder(tileBorder, lineWidth: 0.75)
             )
+            .animation(.easeOut(duration: 0.15), value: isHovered)
         }
         .buttonStyle(.plain)
         .hoverCursor(slot.previewNSCursor)
         .onHover { hovering in
             isHovered = hovering
         }
+    }
+
+    private var tileFill: Color {
+        if isSelected {
+            return colorScheme == .dark ? Color.white.opacity(0.085) : Color.white.opacity(0.78)
+        } else if isHovered {
+            return colorScheme == .dark ? Color.white.opacity(0.04) : Color.white.opacity(0.45)
+        }
+        return .clear
+    }
+
+    private var tileBorder: LinearGradient {
+        if isSelected {
+            return LinearGradient(
+                colors: [
+                    colorScheme == .dark ? Color.white.opacity(0.20) : Color.black.opacity(0.12),
+                    colorScheme == .dark ? Color.white.opacity(0.06) : Color.black.opacity(0.05)
+                ],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+        }
+        return LinearGradient(colors: [.clear, .clear], startPoint: .top, endPoint: .bottom)
     }
 }
 
@@ -296,6 +421,8 @@ private struct ColorSwatchDot: View {
     let isSelected: Bool
     let action: () -> Void
 
+    @Environment(\.colorScheme) private var colorScheme
+
     var body: some View {
         let rgb = preset.swatchRGB
         let color = Color(red: rgb.0, green: rgb.1, blue: rgb.2)
@@ -304,18 +431,24 @@ private struct ColorSwatchDot: View {
             ZStack {
                 if isSelected {
                     Circle()
-                        .strokeBorder(Color.primary.opacity(0.75), lineWidth: 1.6)
-                        .frame(width: 22, height: 22)
+                        .strokeBorder(colorScheme == .dark ? Color.white.opacity(0.85) : Color.black.opacity(0.65), lineWidth: 1.5)
+                        .frame(width: 23, height: 23)
                 }
                 Circle()
-                    .fill(color)
-                    .frame(width: isSelected ? 15 : 17, height: isSelected ? 15 : 17)
+                    .fill(
+                        LinearGradient(
+                            colors: [color.opacity(0.95), color],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        )
+                    )
+                    .frame(width: isSelected ? 16 : 18, height: isSelected ? 16 : 18)
                     .overlay(
                         Circle()
-                            .strokeBorder(Color.primary.opacity(0.14), lineWidth: 0.6)
+                            .strokeBorder(Color.white.opacity(colorScheme == .dark ? 0.16 : 0.35), lineWidth: 0.6)
                     )
             }
-            .frame(width: 22, height: 22)
+            .frame(width: 23, height: 23)
         }
         .buttonStyle(.plain)
         .help(preset.title)
