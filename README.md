@@ -1,27 +1,37 @@
-# 奶蛙光标 · Naiwa Pointer
+# Naiwa Pointer
 
-一款现代、简洁、美观的原生 macOS SwiftUI 应用，一键将系统全局光标切换为可爱的 **奶蛙 (Naiwa)** 3D 光标套装。
+把 macOS 光标换成奶蛙。
 
-## ✨ 特性
+<p align="center">
+  <table>
+    <tr>
+      <td align="center" width="160">
+        <img src="Sources/NaiwaPointer/Resources/Cursors/naiwa_arrow.png" width="120" alt="Arrow" /><br />
+        <sub>默认箭头</sub>
+      </td>
+      <td align="center" width="160">
+        <img src="Sources/NaiwaPointer/Resources/Cursors/naiwa_ibeam.png" width="120" alt="I-Beam" /><br />
+        <sub>文本输入</sub>
+      </td>
+      <td align="center" width="160">
+        <img src="Sources/NaiwaPointer/Resources/Cursors/naiwa_pointing.png" width="120" alt="Pointing Hand" /><br />
+        <sub>链接手指</sub>
+      </td>
+      <td align="center" width="160">
+        <img src="Sources/NaiwaPointer/Resources/Cursors/naiwa_notallowed.png" width="120" alt="Not Allowed" /><br />
+        <sub>禁止操作</sub>
+      </td>
+    </tr>
+  </table>
+</p>
 
-- **一键全局切换**：基于 CoreGraphics 窗口服务接口，支持 macOS Sonoma / Sequoia / macOS 26 (Tahoe)（已兼容 `ArrowS`、`IBeamS` 等新版系统光标别名）。
-- **4 组高清奶蛙光标**：
-  - **默认箭头 (Arrow)**：奶蛙怀抱经典黑底白边 macOS 箭头
-  - **文本输入 (I-Beam)**：奶蛙托腮思考贴在 I-Beam 光标旁
-  - **链接手指 (Pointing Hand)**：奶蛙举起点击手指
-  - **禁止操作 (Not Allowed)**：奶蛙手持禁止标识
-- **Retina 高清渲染 & 精准热点校准**：同时注册 `1x` 与 `2x` 高清图层，并针对每个光标精准对齐点击热点。
-- **自由调节尺寸**：支持 `32pt – 80pt` 无级调节及「精致 / 标准 / 显眼」三档预设。
-- **实时试玩区**：窗口底部内置交互式预览区，悬停即可立即体验 4 种光标状态。
-- **菜单栏常驻**：通过顶部菜单栏随时开关、调大小或一键恢复系统默认光标。
-- **自定义替换**：支持为任意光标槽位导入你自己的透明 PNG 图片。
-- **休眠与多屏自动保持**：唤醒屏幕或切换外接显示器后自动重新应用。
+## 运行
 
-## 🚀 构建与运行
+需要 macOS 14+（已适配 macOS 26 Tahoe）。
 
 ```bash
 ./scripts/build_app.sh
 open build/NaiwaPointer.app
 ```
 
-> **提示**：如果你此前在「系统设置 → 辅助功能 → 显示 → 指针」中修改过指针颜色，建议先点击「还原颜色」，再开启奶蛙光标即可全局生效。
+> 如果之前改过系统指针颜色，先在「系统设置 → 辅助功能 → 显示 → 指针」点一下「还原颜色」再开启。
