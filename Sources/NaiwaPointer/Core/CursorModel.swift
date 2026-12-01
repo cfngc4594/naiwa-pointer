@@ -133,24 +133,35 @@ enum CursorSlotID: String, CaseIterable, Identifiable, Codable {
     }
 
     /// Normalized hotspot in [0, 1] x [0, 1] (top-left origin, matching CoreGraphics).
+    /// Calibrated directly against the unified 1024x1024 Codex transparent set so visual cues match click points.
     var normalizedHotSpot: CGPoint {
         switch self {
         case .arrow, .copy, .alias:
-            return CGPoint(x: 0.155, y: 0.085)
+            return CGPoint(x: 0.180, y: 0.120)
         case .ibeam:
-            return CGPoint(x: 0.405, y: 0.500)
+            return CGPoint(x: 0.382, y: 0.480)
         case .pointing:
-            return CGPoint(x: 0.220, y: 0.215)
+            return CGPoint(x: 0.188, y: 0.188)
         case .notAllowed:
-            return CGPoint(x: 0.375, y: 0.465)
+            return CGPoint(x: 0.338, y: 0.482)
         case .openHand:
-            return CGPoint(x: 0.310, y: 0.440)
+            return CGPoint(x: 0.320, y: 0.460)
         case .closedHand:
-            return CGPoint(x: 0.340, y: 0.460)
+            return CGPoint(x: 0.380, y: 0.470)
         case .crosshair:
-            return CGPoint(x: 0.345, y: 0.375)
-        case .wait, .zoomIn, .zoomOut, .resizeLR, .resizeUD, .resizeNWSE, .resizeNESW:
-            return CGPoint(x: 0.423, y: 0.464)
+            return CGPoint(x: 0.365, y: 0.402)
+        case .wait:
+            return CGPoint(x: 0.485, y: 0.485)
+        case .zoomIn, .zoomOut:
+            return CGPoint(x: 0.372, y: 0.402)
+        case .resizeLR:
+            return CGPoint(x: 0.435, y: 0.402)
+        case .resizeUD:
+            return CGPoint(x: 0.370, y: 0.422)
+        case .resizeNWSE:
+            return CGPoint(x: 0.420, y: 0.425)
+        case .resizeNESW:
+            return CGPoint(x: 0.470, y: 0.460)
         }
     }
 

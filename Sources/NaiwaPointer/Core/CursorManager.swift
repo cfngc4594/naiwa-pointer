@@ -210,10 +210,10 @@ final class CursorManager: ObservableObject {
         out.lockFocus()
         let rect = NSRect(origin: .zero, size: size)
         back.draw(in: rect)
-        let wx = 0.1963 * size.width
-        let wyTop = 0.2373 * size.height
-        let ww = 0.4531 * size.width
-        let wh = 0.4531 * size.height
+        let wx = 0.2793 * size.width
+        let wyTop = 0.2793 * size.height
+        let ww = 0.4102 * size.width
+        let wh = 0.4102 * size.height
         wheel.draw(in: NSRect(x: wx, y: size.height - wyTop - wh, width: ww, height: wh))
         hands.draw(in: rect)
         out.unlockFocus()
@@ -281,7 +281,7 @@ final class CursorManager: ObservableObject {
             let preset = effectiveColor(for: slot)
             let rBack = NaiwaColorizer.shared.recolor(image: back, cacheKey: "wait_back", preset: preset)
             let rHands = NaiwaColorizer.shared.recolor(image: hands, cacheKey: "wait_hands", preset: preset)
-            let wheelRect = CGRect(x: 0.1963, y: 0.2373, width: 0.4531, height: 0.4531)
+            let wheelRect = CGRect(x: 0.2793, y: 0.2793, width: 0.4102, height: 0.4102)
             var ok = true
             for name in slot.systemCursorNames {
                 let res = CGSCursorBridge.shared.registerAnimatedWheel(
