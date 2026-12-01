@@ -15,7 +15,7 @@ struct ContentView: View {
     private let colorColumns = Array(repeating: GridItem(.flexible(), spacing: 10), count: 6)
 
     var body: some View {
-        ZStack {
+        ZStack(alignment: .topTrailing) {
             VisualEffectBackground(material: .underWindowBackground, blendingMode: .behindWindow)
                 .ignoresSafeArea()
 
@@ -28,32 +28,31 @@ struct ContentView: View {
 
                 Divider().opacity(0.45)
 
-                // Right: Top-right master switch + borderless 3x4 cursor grid
-                VStack(spacing: 0) {
-                    HStack(spacing: 8) {
-                        Spacer()
-                        Circle()
-                            .fill(manager.isNaiwaEnabled ? NaiwaTheme.mint : Color.secondary.opacity(0.35))
-                            .frame(width: 6, height: 6)
-                        Text(manager.isNaiwaEnabled ? "已开启" : "系统默认")
-                            .font(.system(size: 11.5))
-                            .foregroundStyle(.secondary)
-                        Toggle("", isOn: $manager.isNaiwaEnabled)
-                            .labelsHidden()
-                            .toggleStyle(.switch)
-                            .controlSize(.small)
-                            .tint(NaiwaTheme.gold)
-                    }
-                    .padding(.horizontal, 18)
-                    .padding(.top, 10)
-                    .padding(.bottom, 8)
-
-                    cursorGridPane
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                }
+                // Right: Pure borderless 3x4 cursor grid
+                cursorGridPane
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
+            .ignoresSafeArea(.container, edges: .top)
+
+            // Master switch aligned flush with macOS traffic lights at top-right
+            HStack(spacing: 7) {
+                Circle()
+                    .fill(manager.isNaiwaEnabled ? NaiwaTheme.mint : Color.secondary.opacity(0.35))
+                    .frame(width: 6, height: 6)
+                Text(manager.isNaiwaEnabled ? "已开启" : "系统默认")
+                    .font(.system(size: 11.5))
+                    .foregroundStyle(.secondary)
+                Toggle("", isOn: $manager.isNaiwaEnabled)
+                    .labelsHidden()
+                    .toggleStyle(.switch)
+                    .controlSize(.mini)
+                    .tint(NaiwaTheme.gold)
+            }
+            .padding(.top, 6)
+            .padding(.trailing, 14)
+            .ignoresSafeArea(.container, edges: .top)
         }
-        .frame(width: 740, height: 446)
+        .frame(width: 740, height: 422)
     }
 
     // MARK: - Left Sidebar
@@ -218,7 +217,7 @@ struct ContentView: View {
             Spacer(minLength: 0)
         }
         .padding(.horizontal, 16)
-        .padding(.top, 4)
+        .padding(.top, 36) // Symmetrical top clearance with traffic lights & top-right toggle
         .padding(.bottom, 16)
     }
 }
