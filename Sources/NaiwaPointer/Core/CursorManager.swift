@@ -38,7 +38,15 @@ final class CursorManager: ObservableObject {
             if isNaiwaEnabled {
                 applyAllEnabledCursors()
             }
-            statusMessage = "已切换为「\(colorPreset.title)」奶蛙"
+            statusMessage = "全局配色已切换为「\(colorPreset.title)」"
+        }
+    }
+
+    /// Optional per-slot color overrides (slots not in this dict follow global `colorPreset`).
+    @Published var slotColorOverrides: [CursorSlotID: NaiwaColorPreset] {
+        didSet {
+            let encoded = Dictionary(uniqueKeysWithValues: slotColorOverrides.map { ($0.key.rawValue, $0.value.rawValue) })
+            UserDefaults.standard.set(encoded, forKey: Keys.slotColorOverrides)
         }
     }
 
@@ -65,6 +73,7 @@ final class CursorManager: ObservableObject {
         static let enabledSlots = "naiwa.enabledSlots"
         static let knownSlots = "naiwa.knownSlots"
         static let colorPreset = "naiwa.colorPreset"
+        static let slotColorOverrides = "naiwa.slotColorOverrides"
     }
 
     private var observers: [NSObjectProtocol] = []
@@ -84,6 +93,18 @@ final class CursorManager: ObservableObject {
             self.colorPreset = savedColor
         } else {
             self.colorPreset = .classicYellow
+        }
+
+        if let rawOverrides = UserDefaults.standard.dictionary(forKey: Keys.slotColorOverrides) as? [String: String] {
+            var parsed: [CursorSlotID: NaiwaColorPreset] = [:]
+            for (k, v) in rawOverrides {
+                if let slot = CursorSlotID(rawValue: k), let preset = NaiwaColorPreset(rawValue: v) {
+                    parsed[slot] = preset
+                }
+            }
+            self.slotColorOverrides = parsed
+        } else {
+            self.slotColorOverrides = [:]
         }
 
         let allSlots = Set(CursorSlotID.allCases)
@@ -145,21 +166,48 @@ final class CursorManager: ObservableObject {
         observers = [wakeObs, screenObs]
     }
 
+    func effectiveColor(for slot: CursorSlotID) -> NaiwaColorPreset {
+        slotColorOverrides[slot] ?? colorPreset
+    }
+
+    func setColorOverride(_ preset: NaiwaColorPreset?, for slot: CursorSlotID) {
+        if let preset {
+            slotColorOverrides[slot] = preset
+            statusMessage = "「\(slot.title)」已单独设为\(preset.title)"
+        } else {
+            slotColorOverrides.removeValue(forKey: slot)
+            statusMessage = "「\(slot.title)」已恢复跟随全局配色"
+        }
+        if isNaiwaEnabled && enabledSlots.contains(slot) {
+            apply(slot: slot)
+            NSCursor.arrow.set()
+        }
+    }
+
+    func clearAllColorOverrides() {
+        slotColorOverrides.removeAll()
+        if isNaiwaEnabled {
+            applyAllEnabledCursors()
+        }
+        statusMessage = "所有光标已统一跟随全局「\(colorPreset.title)」"
+    }
+
     func image(for slot: CursorSlotID) -> NSImage? {
         if let path = customImagePaths[slot], let img = NSImage(contentsOfFile: path) {
             return img
         }
+        let preset = effectiveColor(for: slot)
         // For Wait, composite recolored body/hands with the untouched rainbow beachball wheel
-        if slot == .wait, colorPreset != .classicYellow,
+        if slot == .wait, preset != .classicYellow,
            let back = CursorSlotID.loadBundledImage(named: "naiwa_wait_back"),
            let wheel = CursorSlotID.loadBundledImage(named: "naiwa_wait_wheel"),
            let hands = CursorSlotID.loadBundledImage(named: "naiwa_wait_hands") {
-            let rBack = NaiwaColorizer.shared.recolor(image: back, cacheKey: "wait_back", preset: colorPreset)
-            let rHands = NaiwaColorizer.shared.recolor(image: hands, cacheKey: "wait_hands", preset: colorPreset)
+            let rBack = NaiwaColorizer.shared.recolor(image: back, cacheKey: "wait_back", preset: preset)
+            let rHands = NaiwaColorizer.shared.recolor(image: hands, cacheKey: "wait_hands", preset: preset)
             return composeWaitPreview(back: rBack, wheel: wheel, hands: rHands)
         }
         guard let base = slot.bundledImage() else { return nil }
-        return NaiwaColorizer.shared.recolor(image: base, cacheKey: slot.rawValue, preset: colorPreset)
+        return NaiwaColorizer.shared.recolor(image: base, cacheKey: slot.rawValue, preset: preset)
     }
 
     private func composeWaitPreview(back: NSImage, wheel: NSImage, hands: NSImage) -> NSImage {
@@ -232,8 +280,9 @@ final class CursorManager: ObservableObject {
            let back = CursorSlotID.loadBundledImage(named: "naiwa_wait_back"),
            let wheel = CursorSlotID.loadBundledImage(named: "naiwa_wait_wheel"),
            let hands = CursorSlotID.loadBundledImage(named: "naiwa_wait_hands") {
-            let rBack = NaiwaColorizer.shared.recolor(image: back, cacheKey: "wait_back", preset: colorPreset)
-            let rHands = NaiwaColorizer.shared.recolor(image: hands, cacheKey: "wait_hands", preset: colorPreset)
+            let preset = effectiveColor(for: slot)
+            let rBack = NaiwaColorizer.shared.recolor(image: back, cacheKey: "wait_back", preset: preset)
+            let rHands = NaiwaColorizer.shared.recolor(image: hands, cacheKey: "wait_hands", preset: preset)
             let wheelRect = CGRect(x: 0.1494, y: 0.2100, width: 0.5078, height: 0.5078)
             var ok = true
             for name in slot.systemCursorNames {

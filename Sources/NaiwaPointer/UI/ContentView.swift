@@ -338,6 +338,25 @@ struct ContentView: View {
                 }
 
                 Spacer()
+
+                if !manager.slotColorOverrides.isEmpty {
+                    Button {
+                        withAnimation(.easeInOut(duration: 0.2)) {
+                            manager.clearAllColorOverrides()
+                        }
+                    } label: {
+                        Text("全部统一")
+                            .font(.system(size: 11, weight: .medium))
+                            .foregroundStyle(.secondary)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 4)
+                            .background(
+                                Capsule(style: .continuous)
+                                    .fill(Color.primary.opacity(0.06))
+                            )
+                    }
+                    .buttonStyle(.plain)
+                }
             }
         }
         .padding(.horizontal, 16)
@@ -363,7 +382,10 @@ struct ContentView: View {
                     isMasterEnabled: manager.isNaiwaEnabled,
                     isSlotEnabled: manager.isSlotEnabled(slot),
                     hasCustomImage: manager.customImagePaths[slot] != nil,
+                    effectiveColor: manager.effectiveColor(for: slot),
+                    colorOverride: manager.slotColorOverrides[slot],
                     onToggle: { manager.toggleSlot(slot) },
+                    onSelectColor: { preset in manager.setColorOverride(preset, for: slot) },
                     onImport: { pickCustomPNG(for: slot) },
                     onResetImage: { manager.resetCustomImage(for: slot) }
                 )
@@ -522,7 +544,10 @@ private struct CursorCardView: View {
     let isMasterEnabled: Bool
     let isSlotEnabled: Bool
     let hasCustomImage: Bool
+    let effectiveColor: NaiwaColorPreset
+    let colorOverride: NaiwaColorPreset?
     let onToggle: () -> Void
+    let onSelectColor: (NaiwaColorPreset?) -> Void
     let onImport: () -> Void
     let onResetImage: () -> Void
 
@@ -532,16 +557,21 @@ private struct CursorCardView: View {
         isMasterEnabled && isSlotEnabled
     }
 
+    private var cardAccent: Color {
+        let rgb = effectiveColor.swatchRGB
+        return Color(red: rgb.0, green: rgb.1, blue: rgb.2)
+    }
+
     private var previewCursor: NSCursor {
         slot.previewNSCursor
     }
 
     var body: some View {
         VStack(spacing: 7) {
-            // Top bar with subtle custom-image button
-            HStack(spacing: 6) {
+            // Top bar with subtle custom-image & per-slot color menu
+            HStack(spacing: 5) {
                 Circle()
-                    .fill(isActive ? NaiwaTheme.gold : Color.secondary.opacity(0.28))
+                    .fill(isActive ? cardAccent : Color.secondary.opacity(0.28))
                     .frame(width: 7, height: 7)
 
                 if slot.isAnimated {
@@ -556,9 +586,49 @@ private struct CursorCardView: View {
                         )
                 }
 
+                if let override = colorOverride {
+                    Text(override.title)
+                        .font(.system(size: 9.5, weight: .semibold))
+                        .foregroundStyle(cardAccent)
+                        .padding(.horizontal, 5)
+                        .padding(.vertical, 2)
+                        .background(
+                            Capsule(style: .continuous)
+                                .fill(cardAccent.opacity(0.16))
+                        )
+                }
+
                 Spacer()
 
                 Menu {
+                    Menu("单独换色") {
+                        Button {
+                            onSelectColor(nil)
+                        } label: {
+                            HStack {
+                                Text("跟随全局配色")
+                                if colorOverride == nil {
+                                    Image(systemName: "checkmark")
+                                }
+                            }
+                        }
+                        Divider()
+                        ForEach(NaiwaColorPreset.allCases) { preset in
+                            Button {
+                                onSelectColor(preset)
+                            } label: {
+                                HStack {
+                                    Text(preset.title)
+                                    if colorOverride == preset {
+                                        Image(systemName: "checkmark")
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    Divider()
+
                     Button("替换为自定义 PNG…", action: onImport)
                     if hasCustomImage {
                         Button("恢复奶蛙原图", action: onResetImage)
@@ -583,7 +653,7 @@ private struct CursorCardView: View {
                     .fill(
                         RadialGradient(
                             colors: [
-                                isActive ? NaiwaTheme.gold.opacity(0.24) : Color.primary.opacity(0.06),
+                                isActive ? cardAccent.opacity(0.24) : Color.primary.opacity(0.06),
                                 Color.clear
                             ],
                             center: .center,

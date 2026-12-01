@@ -61,9 +61,44 @@
   </table>
 </p>
 
+## 换色皮肤
+
+支持全局一键换色，也可以给单个光标单独配色混搭：
+
+<p align="center">
+  <table>
+    <tr>
+      <td align="center" width="110">
+        <img src="docs/color_classic.png" width="84" alt="奶黄" /><br />
+        <sub>奶黄</sub>
+      </td>
+      <td align="center" width="110">
+        <img src="docs/color_matcha.png" width="84" alt="抹茶" /><br />
+        <sub>抹茶</sub>
+      </td>
+      <td align="center" width="110">
+        <img src="docs/color_peach.png" width="84" alt="蜜桃" /><br />
+        <sub>蜜桃</sub>
+      </td>
+      <td align="center" width="110">
+        <img src="docs/color_sky.png" width="84" alt="冰蓝" /><br />
+        <sub>冰蓝</sub>
+      </td>
+      <td align="center" width="110">
+        <img src="docs/color_taro.png" width="84" alt="芋泥" /><br />
+        <sub>芋泥</sub>
+      </td>
+      <td align="center" width="110">
+        <img src="docs/color_obsidian.png" width="84" alt="黑曜" /><br />
+        <sub>黑曜</sub>
+      </td>
+    </tr>
+  </table>
+</p>
+
 ## 运行
 
-需要 macOS 14+（已适配 macOS 26 Tahoe，内置 1024px 超清母版与 4 档 Retina 倍率注册）。
+需要 macOS 14+（已适配 macOS 26 Tahoe）。
 
 ```bash
 ./scripts/build_app.sh
