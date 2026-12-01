@@ -71,47 +71,70 @@ struct ContentView: View {
         .frame(width: 760, height: 536)
     }
 
-    // MARK: - Top-Right Master Pill
+    // MARK: - Top-Right 2-Segment Mode Switcher
 
     private var masterStatusPill: some View {
         let isOn = manager.isNaiwaEnabled
         let isDark = colorScheme == .dark
-        let pillFill: Color = isOn
-            ? (isDark ? Color.white.opacity(0.11) : Color.white.opacity(0.85))
-            : (isDark ? Color.white.opacity(0.055) : Color.black.opacity(0.05))
-        let pillStroke: Color = isOn
-            ? (isDark ? Color.white.opacity(0.18) : Color.black.opacity(0.10))
-            : (isDark ? Color.white.opacity(0.08) : Color.black.opacity(0.06))
+        let trackFill = isDark ? Color.white.opacity(0.065) : Color.black.opacity(0.055)
+        let activeFill = isDark ? Color.white.opacity(0.16) : Color.white.opacity(0.95)
+        let trackStroke = isDark ? Color.white.opacity(0.09) : Color.black.opacity(0.07)
 
-        return Button {
-            withAnimation(.spring(response: 0.28, dampingFraction: 0.82)) {
-                manager.toggleMaster()
+        return HStack(spacing: 2) {
+            Button {
+                if isOn {
+                    withAnimation(.spring(response: 0.25, dampingFraction: 0.85)) {
+                        manager.isNaiwaEnabled = false
+                    }
+                }
+            } label: {
+                Text("系统默认")
+                    .font(.system(size: 11, weight: !isOn ? .semibold : .regular))
+                    .foregroundStyle(!isOn ? .primary : .secondary)
+                    .padding(.horizontal, 10)
+                    .frame(height: 22)
+                    .background(
+                        Capsule(style: .continuous)
+                            .fill(!isOn ? activeFill : Color.clear)
+                    )
             }
-        } label: {
-            HStack(spacing: 7) {
-                Circle()
-                    .fill(isOn ? NaiwaTheme.mint : Color.secondary.opacity(0.45))
-                    .frame(width: 6.5, height: 6.5)
-                    .shadow(color: isOn ? NaiwaTheme.mint.opacity(0.7) : .clear, radius: 3)
+            .buttonStyle(.plain)
 
-                Text(isOn ? "奶蛙已开启" : "系统默认")
-                    .font(.system(size: 11.5, weight: .medium))
-                    .foregroundStyle(isOn ? .primary : .secondary)
+            Button {
+                if !isOn {
+                    withAnimation(.spring(response: 0.25, dampingFraction: 0.85)) {
+                        manager.isNaiwaEnabled = true
+                    }
+                }
+            } label: {
+                HStack(spacing: 5) {
+                    if isOn {
+                        Circle()
+                            .fill(NaiwaTheme.mint)
+                            .frame(width: 5.5, height: 5.5)
+                    }
+                    Text("奶蛙光标")
+                        .font(.system(size: 11, weight: isOn ? .semibold : .regular))
+                        .foregroundStyle(isOn ? .primary : .secondary)
+                }
+                .padding(.horizontal, 10)
+                .frame(height: 22)
+                .background(
+                    Capsule(style: .continuous)
+                        .fill(isOn ? activeFill : Color.clear)
+                )
             }
-            .padding(.horizontal, 11)
-            .frame(height: 24)
-            .background(Capsule(style: .continuous).fill(pillFill))
-            .overlay(Capsule(style: .continuous).strokeBorder(pillStroke, lineWidth: 0.75))
+            .buttonStyle(.plain)
         }
-        .buttonStyle(.plain)
-        .help(isOn ? "点击恢复系统默认光标" : "点击启用奶蛙光标")
+        .padding(2)
+        .background(Capsule(style: .continuous).fill(trackFill))
+        .overlay(Capsule(style: .continuous).strokeBorder(trackStroke, lineWidth: 0.75))
     }
 
     // MARK: - Left Floating Sidebar Card
 
     private var sidebarCard: some View {
         let slot = selectedSlot
-        let isSlotOn = manager.isSlotEnabled(slot)
         let overridePreset = manager.slotColorOverrides[slot]
         let effectivePreset = manager.effectiveColor(for: slot)
         let rgb = effectivePreset.swatchRGB
@@ -137,7 +160,6 @@ struct ContentView: View {
                             .aspectRatio(contentMode: .fit)
                             .frame(width: 40, height: 40)
                             .shadow(color: Color.black.opacity(0.18), radius: 4, y: 2)
-                            .opacity(isSlotOn ? 1.0 : 0.35)
                     }
                 }
                 .frame(width: 50, height: 50)
@@ -153,15 +175,7 @@ struct ContentView: View {
                         .foregroundStyle(.secondary)
                 }
 
-                Spacer(minLength: 4)
-
-                Toggle("", isOn: Binding(
-                    get: { isSlotOn },
-                    set: { _ in manager.toggleSlot(slot) }
-                ))
-                .labelsHidden()
-                .toggleStyle(.switch)
-                .controlSize(.mini)
+                Spacer(minLength: 0)
             }
 
             Divider()

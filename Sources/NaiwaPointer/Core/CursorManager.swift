@@ -104,18 +104,8 @@ final class CursorManager: ObservableObject {
             self.slotColorOverrides = [:]
         }
 
-        let allSlots = Set(CursorSlotID.allCases)
-        if let rawSlots = UserDefaults.standard.stringArray(forKey: Keys.enabledSlots) {
-            var restored = Set(rawSlots.compactMap(CursorSlotID.init(rawValue:)))
-            let previousKnown = Set((UserDefaults.standard.stringArray(forKey: Keys.knownSlots) ?? []).compactMap(CursorSlotID.init(rawValue:)))
-            // Automatically enable newly introduced cursor slots on upgrade
-            let newlyAdded = allSlots.subtracting(previousKnown)
-            restored.formUnion(newlyAdded)
-            self.enabledSlots = restored
-        } else {
-            self.enabledSlots = allSlots
-        }
-        UserDefaults.standard.set(allSlots.map(\.rawValue), forKey: Keys.knownSlots)
+        // Always keep all slots enabled since the app uses a clean single global mode switch
+        self.enabledSlots = Set(CursorSlotID.allCases)
 
         self.isNaiwaEnabled = false
 

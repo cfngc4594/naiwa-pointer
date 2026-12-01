@@ -261,11 +261,20 @@ final class CGSCursorBridge {
         return err == 0
     }
 
-    /// Restore a cursor back to its backed-up system appearance.
+    /// Restore a cursor back to its genuine macOS factory appearance.
+    /// For `com.apple.cursor.*` slots, removing the registration immediately restores the OS factory cursor.
+    /// For protected `com.apple.coregraphics.*` slots, fall back to the backed-up original images.
     @discardableResult
     func restore(cursorName: String) -> Bool {
         guard let mainCID, let registerCursor, let removeCursor else { return false }
         let cid = mainCID()
+
+        let removeErr = cursorName.withCString {
+            removeCursor(cid, $0, true)
+        }
+        if removeErr == 0 {
+            return true
+        }
 
         if let backup = backups[cursorName] {
             let images = backup.images as CFArray
@@ -288,12 +297,8 @@ final class CGSCursorBridge {
                 )
             }
             return err == 0
-        } else {
-            let err = cursorName.withCString {
-                removeCursor(cid, $0, true)
-            }
-            return err == 0
         }
+        return false
     }
 
     private func renderCGImage(from image: NSImage, pixelSize: CGSize) -> CGImage? {
