@@ -28,10 +28,10 @@ final class CGSCursorBridge {
         CFArray,
         CGSize,
         CGPoint,
-        UnsafeMutablePointer<Int32>,
-        CGRect,
-        Double,
-        Int
+        Double,                         // frameDuration (in FP register d4 on arm64!)
+        UnsafeMutablePointer<Int32>,    // seed
+        CGRect,                         // bounds
+        Int                             // repeatCount
     ) -> Int32
     private typealias RemoveCursorFn = @convention(c) (
         Int32,
@@ -187,9 +187,9 @@ final class CGSCursorBridge {
                 images,
                 pointSize,
                 hotSpot,
+                0.0,    // frameDuration
                 &seed,
                 bounds,
-                0.0,
                 0
             )
         }
@@ -252,9 +252,9 @@ final class CGSCursorBridge {
                 images,
                 pointSize,
                 hotSpot,
+                frameDuration,
                 &seed,
                 bounds,
-                frameDuration,
                 0
             )
         }
@@ -281,9 +281,9 @@ final class CGSCursorBridge {
                     images,
                     backup.size,
                     backup.hotSpot,
+                    backup.frameDuration,
                     &seed,
                     bounds,
-                    backup.frameDuration,
                     0
                 )
             }
