@@ -1,6 +1,6 @@
 # Naiwa Pointer
 
-把 macOS 光标换成奶蛙。共 16 组日常光标（含 24 帧动态彩虹加载），内置 12 种配色，支持全局换色与单个光标混搭。
+把 macOS 光标换成奶蛙。
 
 <p align="center">
   <table>
