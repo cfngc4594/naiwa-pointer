@@ -153,11 +153,6 @@ struct ContentView: View {
                             .aspectRatio(contentMode: .fit)
                             .frame(width: 40, height: 40)
                             .shadow(color: Color.black.opacity(0.18), radius: 4, y: 2)
-                            .overlay {
-                                if manager.showHotspotIndicator {
-                                    HotspotDotOverlay(normalizedHotSpot: slot.normalizedHotSpot, dotSize: 5)
-                                }
-                            }
                     }
                 }
                 .frame(width: 50, height: 50)
@@ -283,18 +278,6 @@ struct ContentView: View {
                     manager.setSliderDragging(editing)
                 })
                     .controlSize(.small)
-
-                HStack {
-                    Text("显示判定点")
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(.secondary)
-                    Spacer()
-                    Toggle("", isOn: $manager.showHotspotIndicator)
-                        .labelsHidden()
-                        .toggleStyle(.switch)
-                        .controlSize(.mini)
-                }
-                .padding(.top, 6)
             }
         }
         .padding(16)
@@ -327,8 +310,7 @@ struct ContentView: View {
                     CursorTile(
                         slot: slot,
                         image: manager.image(for: slot),
-                        isSelected: selectedSlot == slot,
-                        showHotspot: manager.showHotspotIndicator
+                        isSelected: selectedSlot == slot
                     ) {
                         withAnimation(.easeOut(duration: 0.16)) {
                             selectedSlot = slot
@@ -348,13 +330,11 @@ private struct CursorTile: View, Equatable {
     let slot: CursorSlotID
     let image: NSImage?
     let isSelected: Bool
-    let showHotspot: Bool
     let onSelect: () -> Void
 
     static func == (lhs: CursorTile, rhs: CursorTile) -> Bool {
         lhs.slot == rhs.slot &&
         lhs.isSelected == rhs.isSelected &&
-        lhs.showHotspot == rhs.showHotspot &&
         lhs.image === rhs.image
     }
 
@@ -371,11 +351,6 @@ private struct CursorTile: View, Equatable {
                             .interpolation(.high)
                             .aspectRatio(contentMode: .fit)
                             .frame(width: 64, height: 64)
-                            .overlay {
-                                if showHotspot {
-                                    HotspotDotOverlay(normalizedHotSpot: slot.normalizedHotSpot, dotSize: 6)
-                                }
-                            }
                             .shadow(
                                 color: Color.black.opacity(isSelected ? 0.24 : (isHovered ? 0.18 : 0.10)),
                                 radius: isSelected ? 7 : 4,
@@ -476,31 +451,5 @@ private struct ColorSwatchDot: View {
         }
         .buttonStyle(.plain)
         .help(preset.title)
-    }
-}
-
-// MARK: - Live Hotspot Indicator Dot Overlay
-
-private struct HotspotDotOverlay: View {
-    let normalizedHotSpot: CGPoint
-    let dotSize: CGFloat
-
-    var body: some View {
-        GeometryReader { geo in
-            ZStack {
-                Circle()
-                    .fill(Color.white.opacity(0.96))
-                    .frame(width: dotSize + 3, height: dotSize + 3)
-                    .shadow(color: Color.black.opacity(0.45), radius: 1.5, y: 0.5)
-                Circle()
-                    .fill(Color(red: 1.0, green: 0.23, blue: 0.29))
-                    .frame(width: dotSize, height: dotSize)
-            }
-            .position(
-                x: normalizedHotSpot.x * geo.size.width,
-                y: normalizedHotSpot.y * geo.size.height
-            )
-        }
-        .allowsHitTesting(false)
     }
 }
