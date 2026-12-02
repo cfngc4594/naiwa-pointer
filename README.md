@@ -2,8 +2,8 @@
 
 把 macOS 光标换成奶蛙。
 
-<p align="center">
-  <table>
+<div align="center">
+  <table align="center">
     <tr>
       <td align="center" width="150">
         <img src="docs/grid_arrow.png" width="104" alt="Arrow" /><br />
@@ -77,7 +77,7 @@
       </td>
     </tr>
   </table>
-</p>
+</div>
 
 ## 界面
 
