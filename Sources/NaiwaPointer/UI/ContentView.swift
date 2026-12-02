@@ -45,22 +45,20 @@ struct ContentView: View {
             )
             .ignoresSafeArea()
 
-            HStack(spacing: 12) {
-                // Left: Floating macOS Tahoe-style frosted sidebar card
+            HStack(alignment: .top, spacing: 12) {
+                // Left: Floating macOS Tahoe-style frosted sidebar card (matches exact height of 4x4 grid)
                 sidebarCard
                     .frame(width: 232)
-                    .padding(.top, 38)
-                    .padding(.leading, 12)
-                    .padding(.bottom, 24)
 
-                // Right: Airy 4x4 cursor gallery
+                // Right: Airy 4x4 cursor gallery (drives the exact vertical height of the HStack)
                 cursorGridPane
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .padding(.top, 38)
-                    .padding(.trailing, 14)
-                    .padding(.bottom, 12)
+                    .frame(maxWidth: .infinity)
             }
-            .ignoresSafeArea(.container, edges: .top)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.top, 10)
+            .padding(.bottom, 12)
+            .padding(.leading, 12)
+            .padding(.trailing, 14)
 
             // Crafted pill toggle flush with macOS traffic lights
             masterStatusPill
@@ -68,7 +66,7 @@ struct ContentView: View {
                 .padding(.trailing, 14)
                 .ignoresSafeArea(.container, edges: .top)
         }
-        .frame(width: 760, height: 492)
+        .frame(width: 760)
     }
 
     // MARK: - Top-Right 2-Segment Mode Switcher
@@ -301,25 +299,22 @@ struct ContentView: View {
         )
     }
 
-    // MARK: - Right 3x4 Cursor Grid
+    // MARK: - Right 4x4 Cursor Grid
 
     private var cursorGridPane: some View {
-        VStack(spacing: 0) {
-            LazyVGrid(columns: gridColumns, spacing: 10) {
-                ForEach(CursorSlotID.allCases) { slot in
-                    CursorTile(
-                        slot: slot,
-                        image: manager.image(for: slot),
-                        isSelected: selectedSlot == slot
-                    ) {
-                        withAnimation(.easeOut(duration: 0.16)) {
-                            selectedSlot = slot
-                        }
+        LazyVGrid(columns: gridColumns, spacing: 10) {
+            ForEach(CursorSlotID.allCases) { slot in
+                CursorTile(
+                    slot: slot,
+                    image: manager.image(for: slot),
+                    isSelected: selectedSlot == slot
+                ) {
+                    withAnimation(.easeOut(duration: 0.16)) {
+                        selectedSlot = slot
                     }
-                    .equatable()
                 }
+                .equatable()
             }
-            Spacer(minLength: 0)
         }
     }
 }
