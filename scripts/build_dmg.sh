@@ -32,7 +32,7 @@ trap cleanup EXIT
 echo "==> Staging $APP_INPUT..."
 # Use ditto to preserve Developer ID code signatures, symlinks, and extended attributes
 ditto "$APP_INPUT" "$STAGING_DIR/NaiwaPointer.app"
-ln -s /Applications "$STAGING_DIR/Applications"
+chmod 755 "$STAGING_DIR"
 
 mkdir -p "$STAGING_DIR/.background"
 cp "$BG_IMAGE" "$STAGING_DIR/.background/background.png"
@@ -76,6 +76,23 @@ chflags hidden "$MOUNT_POINT/.background" 2>/dev/null || true
 osascript <<EOF
 tell application "Finder"
   tell disk "$VOLUME_NAME"
+    make new alias file at it to POSIX file "/Applications" with properties {name:"Applications"}
+  end tell
+end tell
+EOF
+
+# Explicitly embed the native macOS /Applications folder icon onto the alias so macOS 26 Tahoe
+# Finder always renders the crisp blue folder icon inside custom-background DMGs (never a dashed box).
+swift -e '
+import AppKit
+let icon = NSWorkspace.shared.icon(forFile: "/Applications")
+let ok = NSWorkspace.shared.setIcon(icon, forFile: "/Volumes/Naiwa Pointer/Applications", options: [])
+print("==> Embedded /Applications icon:", ok)
+'
+
+osascript <<EOF
+tell application "Finder"
+  tell disk "$VOLUME_NAME"
     open
     set current view of container window to icon view
     set toolbar visible of container window to false
@@ -83,8 +100,9 @@ tell application "Finder"
     set the bounds of container window to {200, 120, 800, 528}
     set viewOptions to the icon view options of container window
     set arrangement of viewOptions to not arranged
-    set icon size of viewOptions to 96
+    set icon size of viewOptions to 84
     set text size of viewOptions to 12
+    set shows icon preview of viewOptions to false
     set background picture of viewOptions to file ".background:background.png"
     set position of item "NaiwaPointer.app" of container window to {120, 198}
     set position of item "Applications" of container window to {480, 198}

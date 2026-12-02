@@ -49,12 +49,6 @@ struct ContentView: View {
                 let frame = Int(context.date.timeIntervalSinceReferenceDate * 12.0) % 16
                 mainSplitContent(animFrame: frame)
             }
-
-            // Crafted pill toggle flush with macOS traffic lights
-            masterStatusPill
-                .padding(.top, 7)
-                .padding(.trailing, 14)
-                .ignoresSafeArea(.container, edges: .top)
         }
         .frame(width: 760)
     }
@@ -74,59 +68,6 @@ struct ContentView: View {
         .padding(.bottom, 12)
         .padding(.leading, 12)
         .padding(.trailing, 14)
-    }
-
-    // MARK: - Top-Right 2-Segment Mode Switcher
-
-    private var masterStatusPill: some View {
-        let isOn = manager.isNaiwaEnabled
-        let isDark = colorScheme == .dark
-        let trackFill = isDark ? Color.white.opacity(0.065) : Color.black.opacity(0.055)
-        let activeFill = isDark ? Color.white.opacity(0.16) : Color.white.opacity(0.95)
-        let trackStroke = isDark ? Color.white.opacity(0.09) : Color.black.opacity(0.07)
-
-        return HStack(spacing: 2) {
-            Button {
-                if isOn {
-                    withAnimation(.spring(response: 0.25, dampingFraction: 0.85)) {
-                        manager.isNaiwaEnabled = false
-                    }
-                }
-            } label: {
-                Text("系统默认")
-                    .font(.system(size: 11, weight: !isOn ? .semibold : .regular))
-                    .foregroundStyle(!isOn ? .primary : .secondary)
-                    .padding(.horizontal, 10)
-                    .frame(height: 22)
-                    .background(
-                        Capsule(style: .continuous)
-                            .fill(!isOn ? activeFill : Color.clear)
-                    )
-            }
-            .buttonStyle(.plain)
-
-            Button {
-                if !isOn {
-                    withAnimation(.spring(response: 0.25, dampingFraction: 0.85)) {
-                        manager.isNaiwaEnabled = true
-                    }
-                }
-            } label: {
-                Text("奶蛙光标")
-                    .font(.system(size: 11, weight: isOn ? .semibold : .regular))
-                    .foregroundStyle(isOn ? .primary : .secondary)
-                    .padding(.horizontal, 10)
-                    .frame(height: 22)
-                    .background(
-                        Capsule(style: .continuous)
-                            .fill(isOn ? activeFill : Color.clear)
-                    )
-            }
-            .buttonStyle(.plain)
-        }
-        .padding(2)
-        .background(Capsule(style: .continuous).fill(trackFill))
-        .overlay(Capsule(style: .continuous).strokeBorder(trackStroke, lineWidth: 0.75))
     }
 
     // MARK: - Left Floating Sidebar Card

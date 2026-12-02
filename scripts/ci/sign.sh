@@ -104,13 +104,26 @@ NOTARY_DIR="$RUNNER_TEMP/notarization"
 STAGING="$SIGN_TEMP/dmg-root"
 mkdir "$STAGING"
 ditto "$APP_PATH" "$STAGING/NaiwaPointer.app"
-ln -s /Applications "$STAGING/Applications"
+if command -v swift >/dev/null 2>&1 && [[ -d /Applications ]]; then
+  swift - "$STAGING/Applications" <<'SWIFT' || ln -s /Applications "$STAGING/Applications"
+import Foundation
+import AppKit
+let dest = URL(fileURLWithPath: CommandLine.arguments[1])
+let target = URL(fileURLWithPath: "/Applications")
+let data = try target.bookmarkData(options: .suitableForBookmarkFile, includingResourceValuesForKeys: nil, relativeTo: nil)
+try URL.writeBookmarkData(data, to: dest)
+_ = NSWorkspace.shared.setIcon(NSWorkspace.shared.icon(forFile: "/Applications"), forFile: dest.path, options: [])
+SWIFT
+else
+  ln -s /Applications "$STAGING/Applications"
+fi
 mkdir -p "$STAGING/.background"
 cp "$TOOLS_DIR/../dmg_background.png" "$STAGING/.background/background.png"
 cp "$TOOLS_DIR/../dmg_ds_store" "$STAGING/.DS_Store"
 if [[ -f "$APP_PATH/Contents/Resources/AppIcon.icns" ]]; then
   cp "$APP_PATH/Contents/Resources/AppIcon.icns" "$STAGING/.VolumeIcon.icns"
 fi
+chmod -R a+rX "$STAGING"
 mkdir -p "$OUTPUT_DIR"
 DMG="$OUTPUT_DIR/NaiwaPointer-${RELEASE_VERSION}-arm64.dmg"
 hdiutil create -volname 'Naiwa Pointer' -srcfolder "$STAGING" \

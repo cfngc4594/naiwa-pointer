@@ -7,12 +7,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.activate(ignoringOtherApps: true)
     }
 
-    func applicationWillTerminate(_ notification: Notification) {
-        MainActor.assumeIsolated {
-            CursorManager.shared.handleAppTermination()
-        }
-    }
-
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
         false
     }
@@ -34,7 +28,7 @@ struct NaiwaPointerApp: App {
         MenuBarExtra {
             MenuBarView(manager: manager)
         } label: {
-            Image(systemName: manager.isNaiwaEnabled ? "cursorarrow.click.2" : "cursorarrow")
+            Image(systemName: "cursorarrow.click.2")
                 .symbolRenderingMode(.hierarchical)
         }
         .menuBarExtraStyle(.window)
