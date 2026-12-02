@@ -45,20 +45,14 @@ struct ContentView: View {
             )
             .ignoresSafeArea()
 
-            HStack(alignment: .top, spacing: 12) {
-                // Left: Floating macOS Tahoe-style frosted sidebar card (matches exact height of 4x4 grid)
-                sidebarCard
-                    .frame(width: 232)
-
-                // Right: Airy 4x4 cursor gallery (drives the exact vertical height of the HStack)
-                cursorGridPane
-                    .frame(maxWidth: .infinity)
+            if manager.hasAnyAnimatedGradient {
+                TimelineView(.periodic(from: .now, by: 1.0 / 8.0)) { context in
+                    let frame = Int(context.date.timeIntervalSinceReferenceDate * 8.0) % 16
+                    mainSplitContent(animFrame: frame)
+                }
+            } else {
+                mainSplitContent(animFrame: 0)
             }
-            .fixedSize(horizontal: false, vertical: true)
-            .padding(.top, 10)
-            .padding(.bottom, 12)
-            .padding(.leading, 12)
-            .padding(.trailing, 14)
 
             // Crafted pill toggle flush with macOS traffic lights
             masterStatusPill
@@ -67,6 +61,23 @@ struct ContentView: View {
                 .ignoresSafeArea(.container, edges: .top)
         }
         .frame(width: 760)
+    }
+
+    private func mainSplitContent(animFrame: Int) -> some View {
+        HStack(alignment: .top, spacing: 12) {
+            // Left: Floating macOS Tahoe-style frosted sidebar card (matches exact height of 4x4 grid)
+            sidebarCard(animFrame: animFrame)
+                .frame(width: 232)
+
+            // Right: Airy 4x4 cursor gallery (drives the exact vertical height of the HStack)
+            cursorGridPane(animFrame: animFrame)
+                .frame(maxWidth: .infinity)
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(.top, 10)
+        .padding(.bottom, 12)
+        .padding(.leading, 12)
+        .padding(.trailing, 14)
     }
 
     // MARK: - Top-Right 2-Segment Mode Switcher
@@ -124,7 +135,7 @@ struct ContentView: View {
 
     // MARK: - Left Floating Sidebar Card
 
-    private var sidebarCard: some View {
+    private func sidebarCard(animFrame: Int) -> some View {
         let slot = selectedSlot
         let overridePreset = manager.slotColorOverrides[slot]
         let effectivePreset = manager.effectiveColor(for: slot)
@@ -144,7 +155,7 @@ struct ContentView: View {
                                 endRadius: 32
                             )
                         )
-                    if let img = manager.image(for: slot) {
+                    if let img = manager.previewImage(for: slot, frameIndex: animFrame) {
                         Image(nsImage: img)
                             .resizable()
                             .interpolation(.high)
@@ -301,12 +312,12 @@ struct ContentView: View {
 
     // MARK: - Right 4x4 Cursor Grid
 
-    private var cursorGridPane: some View {
+    private func cursorGridPane(animFrame: Int) -> some View {
         LazyVGrid(columns: gridColumns, spacing: 10) {
             ForEach(CursorSlotID.allCases) { slot in
                 CursorTile(
                     slot: slot,
-                    image: manager.image(for: slot),
+                    image: manager.previewImage(for: slot, frameIndex: animFrame),
                     isSelected: selectedSlot == slot
                 ) {
                     withAnimation(.easeOut(duration: 0.16)) {

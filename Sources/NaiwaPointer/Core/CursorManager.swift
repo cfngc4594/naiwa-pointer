@@ -81,6 +81,11 @@ final class CursorManager: ObservableObject {
 
     private var observers: [NSObjectProtocol] = []
     private var waitPreviewCache: [NaiwaColorPreset: NSImage] = [:]
+    private var waitFlowPreviewCache: [NaiwaColorPreset: [NSImage]] = [:]
+
+    var hasAnyAnimatedGradient: Bool {
+        CursorSlotID.allCases.contains { effectiveColor(for: $0).isAnimatedGradient }
+    }
 
     private init() {
         let savedSize = UserDefaults.standard.double(forKey: Keys.cursorSize)
@@ -211,8 +216,45 @@ final class CursorManager: ObservableObject {
         return NaiwaColorizer.shared.recolor(image: base, cacheKey: slot.rawValue, preset: preset)
     }
 
-    private func composeWaitPreview(back: NSImage, wheel: NSImage, hands: NSImage) -> NSImage {
-        let size = NSSize(width: 256, height: 256)
+    func previewImage(for slot: CursorSlotID, frameIndex: Int) -> NSImage? {
+        let preset = effectiveColor(for: slot)
+        guard preset.isAnimatedGradient else {
+            return image(for: slot)
+        }
+        let frameCount = 16
+        let idx = ((frameIndex % frameCount) + frameCount) % frameCount
+
+        if slot == .wait {
+            if let cached = waitFlowPreviewCache[preset], idx < cached.count {
+                return cached[idx]
+            }
+            if let back = CursorSlotID.loadBundledImage(named: "naiwa_wait_back"),
+               let wheel = CursorSlotID.loadBundledImage(named: "naiwa_wait_wheel"),
+               let hands = CursorSlotID.loadBundledImage(named: "naiwa_wait_hands"),
+               let rBacks = NaiwaColorizer.shared.previewFrames(for: back, cacheKey: "wait_back", preset: preset, frameCount: frameCount),
+               let rHands = NaiwaColorizer.shared.previewFrames(for: hands, cacheKey: "wait_hands", preset: preset, frameCount: frameCount) {
+                let count = min(rBacks.count, rHands.count)
+                var composed: [NSImage] = []
+                composed.reserveCapacity(count)
+                for i in 0..<count {
+                    composed.append(composeWaitPreview(back: rBacks[i], wheel: wheel, hands: rHands[i], canvasSize: 128))
+                }
+                waitFlowPreviewCache[preset] = composed
+                return idx < composed.count ? composed[idx] : composed.first
+            }
+            return image(for: slot)
+        }
+
+        guard let base = slot.bundledImage(),
+              let frames = NaiwaColorizer.shared.previewFrames(for: base, cacheKey: slot.rawValue, preset: preset, frameCount: frameCount),
+              !frames.isEmpty else {
+            return image(for: slot)
+        }
+        return frames[idx % frames.count]
+    }
+
+    private func composeWaitPreview(back: NSImage, wheel: NSImage, hands: NSImage, canvasSize: CGFloat = 256) -> NSImage {
+        let size = NSSize(width: canvasSize, height: canvasSize)
         let out = NSImage(size: size)
         out.lockFocus()
         let rect = NSRect(origin: .zero, size: size)

@@ -281,6 +281,38 @@ final class NaiwaColorizer {
     static let shared = NaiwaColorizer()
 
     private var cache: [String: NSImage] = [:]
+    private var flowFramesCache: [String: [NSImage]] = [:]
+
+    /// Returns cached 128x128 preview frames for animated flowing gradient presets so the UI
+    /// shimmers smoothly in sync with the live macOS cursor at near-zero CPU cost.
+    func previewFrames(
+        for image: NSImage,
+        cacheKey: String,
+        preset: NaiwaColorPreset,
+        frameCount: Int = 16
+    ) -> [NSImage]? {
+        guard let spec = preset.animatedGradientSpec else { return nil }
+        let fullKey = "\(cacheKey)_\(preset.rawValue)_\(frameCount)"
+        if let cached = flowFramesCache[fullKey] {
+            return cached
+        }
+        guard let cg = image.cgImage(forProposedRect: nil, context: nil, hints: nil) else {
+            return nil
+        }
+
+        let pxSize = CGSize(width: 128, height: 128)
+        var frames: [NSImage] = []
+        frames.reserveCapacity(frameCount)
+        for i in 0..<frameCount {
+            let phase = Double(i) / Double(frameCount)
+            if let outCG = Self.renderFlowGradientFrame(from: cg, pixelSize: pxSize, spec: spec, phase: phase) {
+                frames.append(NSImage(cgImage: outCG, size: NSSize(width: 128, height: 128)))
+            }
+        }
+        guard !frames.isEmpty else { return nil }
+        flowFramesCache[fullKey] = frames
+        return frames
+    }
 
     func recolor(image: NSImage, cacheKey: String, preset: NaiwaColorPreset) -> NSImage {
         if preset == .classicYellow {
@@ -319,6 +351,7 @@ final class NaiwaColorizer {
 
     func clearCache() {
         cache.removeAll()
+        flowFramesCache.removeAll()
     }
 
     private static func smoothstep(_ e0: Double, _ e1: Double, _ x: Double) -> Double {
