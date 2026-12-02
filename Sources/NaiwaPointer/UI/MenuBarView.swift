@@ -19,12 +19,18 @@ struct MenuBarView: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("奶蛙光标")
                         .font(.system(size: 13.5, weight: .bold, design: .rounded))
-                    Text("全局生效中")
+                    Text(manager.isNaiwaEnabled ? "奶蛙模式运行中" : "当前为系统默认")
                         .font(.system(size: 11))
                         .foregroundStyle(.secondary)
                 }
 
                 Spacer()
+
+                Toggle("", isOn: $manager.isNaiwaEnabled)
+                    .labelsHidden()
+                    .toggleStyle(.switch)
+                    .controlSize(.small)
+                    .tint(NaiwaTheme.gold)
             }
 
             Divider()
@@ -120,6 +126,19 @@ struct MenuBarView: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+
+                Button {
+                    manager.isNaiwaEnabled = false
+                } label: {
+                    HStack {
+                        Label("恢复系统默认光标", systemImage: "arrow.uturn.backward")
+                        Spacer()
+                    }
+                    .padding(.vertical, 4)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .disabled(!manager.isNaiwaEnabled)
 
                 Divider()
                     .padding(.vertical, 2)

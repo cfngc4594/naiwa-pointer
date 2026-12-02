@@ -23,15 +23,23 @@ final class CGSCursorBridge {
         CGRect,                         // bounds
         Int                             // repeatCount
     ) -> Int32
+    private typealias RemoveCursorFn = @convention(c) (
+        Int32,
+        UnsafePointer<CChar>,
+        Bool
+    ) -> Int32
     private typealias SetRegisteredCursorFn = @convention(c) (
         Int32,
         UnsafePointer<CChar>,
         UnsafeMutablePointer<Int32>
     ) -> Int32
+    private typealias UnregisterAllFn = @convention(c) (Int32) -> Int32
 
     private let mainCID: MainCIDFn?
     private let registerCursor: RegisterCursorFn?
+    private let removeCursor: RemoveCursorFn?
     private let setRegisteredCursorFn: SetRegisteredCursorFn?
+    private let unregisterAllHIServices: UnregisterAllFn?
 
     var isAvailable: Bool {
         mainCID != nil && registerCursor != nil
@@ -48,14 +56,213 @@ final class CGSCursorBridge {
                 registerCursor = unsafeBitCast(sym, to: RegisterCursorFn.self)
             } else { registerCursor = nil }
 
+            if let sym = dlsym(h, "CGSRemoveRegisteredCursor") {
+                removeCursor = unsafeBitCast(sym, to: RemoveCursorFn.self)
+            } else { removeCursor = nil }
+
             if let sym = dlsym(h, "CGSSetRegisteredCursor") {
                 setRegisteredCursorFn = unsafeBitCast(sym, to: SetRegisteredCursorFn.self)
             } else { setRegisteredCursorFn = nil }
         } else {
             mainCID = nil
             registerCursor = nil
+            removeCursor = nil
             setRegisteredCursorFn = nil
         }
+
+        let hiHandle = dlopen("/System/Library/Frameworks/ApplicationServices.framework/Frameworks/HIServices.framework/HIServices", RTLD_LAZY)
+        if let hi = hiHandle, let sym = dlsym(hi, "CoreCursorUnregisterAll") {
+            unregisterAllHIServices = unsafeBitCast(sym, to: UnregisterAllFn.self)
+        } else {
+            unregisterAllHIServices = nil
+        }
+    }
+
+    func unregisterAllHIServicesCursors() {
+        guard let mainCID, let unregisterAllHIServices else { return }
+        _ = unregisterAllHIServices(mainCID())
+    }
+
+    /// Statelessly restore a cursor to its macOS default without ever reading or caching the current cursor.
+    /// `com.apple.cursor.*` slots are removed so macOS reloads factory assets directly;
+    /// protected `com.apple.coregraphics.*` slots are overwritten with crisp built-in HiDPI native vectors.
+    @discardableResult
+    func restoreToMacOSDefault(cursorName: String) -> Bool {
+        guard let mainCID, let registerCursor else { return false }
+        let cid = mainCID()
+
+        if let removeCursor {
+            let removeErr = cursorName.withCString { removeCursor(cid, $0, true) }
+            if removeErr == 0 {
+                return true
+            }
+        }
+
+        guard let native = Self.nativeDefaultCursor(for: cursorName) else { return false }
+        let images = native.images as CFArray
+        let bounds = CGRect(origin: .zero, size: native.size)
+        var seed: Int32 = 0
+        let err = cursorName.withCString {
+            registerCursor(
+                cid,
+                $0,
+                true,
+                false,
+                native.frameCount,
+                images,
+                native.size,
+                native.hotSpot,
+                native.frameDuration,
+                &seed,
+                bounds,
+                0
+            )
+        }
+        return err == 0
+    }
+
+    private struct NativeDefaultSpec {
+        let size: CGSize
+        let hotSpot: CGPoint
+        let frameCount: Int
+        let frameDuration: Double
+        let images: [CGImage]
+    }
+
+    private static func nativeDefaultCursor(for cursorName: String) -> NativeDefaultSpec? {
+        switch cursorName {
+        case "com.apple.coregraphics.Arrow", "com.apple.coregraphics.ArrowS":
+            let size = CGSize(width: 24, height: 24)
+            let imgs = [1, 2, 3, 4].compactMap { renderNativeArrow(pointSize: size, scale: CGFloat($0)) }
+            guard !imgs.isEmpty else { return nil }
+            return NativeDefaultSpec(size: size, hotSpot: CGPoint(x: 4, y: 3), frameCount: 1, frameDuration: 0, images: imgs)
+        case "com.apple.coregraphics.IBeam", "com.apple.coregraphics.IBeamS", "com.apple.coregraphics.IBeamXOR":
+            let size = CGSize(width: 24, height: 24)
+            let imgs = [1, 2, 3, 4].compactMap { renderNativeIBeam(pointSize: size, scale: CGFloat($0)) }
+            guard !imgs.isEmpty else { return nil }
+            return NativeDefaultSpec(size: size, hotSpot: CGPoint(x: 12, y: 12), frameCount: 1, frameDuration: 0, images: imgs)
+        case "com.apple.coregraphics.Wait":
+            let size = CGSize(width: 22, height: 22)
+            let frames = 24
+            let imgs = [1, 2].compactMap { renderNativeBeachballSheet(pointSize: size, scale: CGFloat($0), frameCount: frames) }
+            guard !imgs.isEmpty else { return nil }
+            return NativeDefaultSpec(size: size, hotSpot: CGPoint(x: 11, y: 11), frameCount: frames, frameDuration: 1.0 / 24.0, images: imgs)
+        default:
+            return nil
+        }
+    }
+
+    private static func renderNativeArrow(pointSize: CGSize, scale: CGFloat) -> CGImage? {
+        let w = Int((pointSize.width * scale).rounded())
+        let h = Int((pointSize.height * scale).rounded())
+        guard let cs = CGColorSpace(name: CGColorSpace.sRGB),
+              let ctx = CGContext(
+                data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0,
+                space: cs, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+              ) else { return nil }
+
+        ctx.translateBy(x: 0, y: CGFloat(h))
+        ctx.scaleBy(x: scale, y: -scale)
+
+        let path = CGMutablePath()
+        path.move(to: CGPoint(x: 4.5, y: 3.0))
+        path.addLine(to: CGPoint(x: 4.5, y: 19.2))
+        path.addLine(to: CGPoint(x: 8.3, y: 15.6))
+        path.addLine(to: CGPoint(x: 11.1, y: 21.4))
+        path.addLine(to: CGPoint(x: 13.5, y: 20.3))
+        path.addLine(to: CGPoint(x: 10.7, y: 14.5))
+        path.addLine(to: CGPoint(x: 15.8, y: 14.5))
+        path.closeSubpath()
+
+        ctx.saveGState()
+        ctx.setShadow(offset: CGSize(width: 0, height: -0.9), blur: 1.4, color: CGColor(gray: 0, alpha: 0.35))
+        ctx.addPath(path)
+        ctx.setLineWidth(2.1)
+        ctx.setLineJoin(.miter)
+        ctx.setStrokeColor(CGColor(gray: 1.0, alpha: 1.0))
+        ctx.strokePath()
+        ctx.restoreGState()
+
+        ctx.addPath(path)
+        ctx.setFillColor(CGColor(gray: 0.0, alpha: 1.0))
+        ctx.fillPath()
+        return ctx.makeImage()
+    }
+
+    private static func renderNativeIBeam(pointSize: CGSize, scale: CGFloat) -> CGImage? {
+        let w = Int((pointSize.width * scale).rounded())
+        let h = Int((pointSize.height * scale).rounded())
+        guard let cs = CGColorSpace(name: CGColorSpace.sRGB),
+              let ctx = CGContext(
+                data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0,
+                space: cs, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+              ) else { return nil }
+
+        ctx.translateBy(x: 0, y: CGFloat(h))
+        ctx.scaleBy(x: scale, y: -scale)
+
+        let path = CGMutablePath()
+        path.move(to: CGPoint(x: 9.0, y: 4.5))
+        path.addLine(to: CGPoint(x: 15.0, y: 4.5))
+        path.move(to: CGPoint(x: 12.0, y: 4.5))
+        path.addLine(to: CGPoint(x: 12.0, y: 19.5))
+        path.move(to: CGPoint(x: 9.0, y: 19.5))
+        path.addLine(to: CGPoint(x: 15.0, y: 19.5))
+
+        ctx.addPath(path)
+        ctx.setLineCap(.round)
+        ctx.setLineWidth(3.0)
+        ctx.setStrokeColor(CGColor(gray: 1.0, alpha: 1.0))
+        ctx.strokePath()
+
+        ctx.addPath(path)
+        ctx.setLineWidth(1.2)
+        ctx.setStrokeColor(CGColor(gray: 0.0, alpha: 1.0))
+        ctx.strokePath()
+        return ctx.makeImage()
+    }
+
+    private static func renderNativeBeachballSheet(pointSize: CGSize, scale: CGFloat, frameCount: Int) -> CGImage? {
+        let fw = Int((pointSize.width * scale).rounded())
+        let fh = Int((pointSize.height * scale).rounded())
+        let totalH = fh * frameCount
+        guard let cs = CGColorSpace(name: CGColorSpace.sRGB),
+              let ctx = CGContext(
+                data: nil, width: fw, height: totalH, bitsPerComponent: 8, bytesPerRow: 0,
+                space: cs, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+              ) else { return nil }
+
+        let colors: [CGColor] = [
+            CGColor(red: 1.0, green: 0.25, blue: 0.25, alpha: 1.0),
+            CGColor(red: 1.0, green: 0.62, blue: 0.15, alpha: 1.0),
+            CGColor(red: 1.0, green: 0.90, blue: 0.20, alpha: 1.0),
+            CGColor(red: 0.25, green: 0.82, blue: 0.35, alpha: 1.0),
+            CGColor(red: 0.20, green: 0.60, blue: 1.0, alpha: 1.0),
+            CGColor(red: 0.65, green: 0.35, blue: 0.95, alpha: 1.0)
+        ]
+
+        let radius = CGFloat(min(fw, fh)) * 0.42
+        for i in 0..<frameCount {
+            let originY = CGFloat(frameCount - 1 - i) * CGFloat(fh)
+            let cx = CGFloat(fw) * 0.5
+            let cy = originY + CGFloat(fh) * 0.5
+            let baseAngle = -CGFloat(i) / CGFloat(frameCount) * 2.0 * .pi
+            let slice = 2.0 * .pi / CGFloat(colors.count)
+
+            for (idx, color) in colors.enumerated() {
+                let start = baseAngle + CGFloat(idx) * slice
+                ctx.beginPath()
+                ctx.move(to: CGPoint(x: cx, y: cy))
+                ctx.addArc(center: CGPoint(x: cx, y: cy), radius: radius, startAngle: start, endAngle: start + slice, clockwise: false)
+                ctx.closePath()
+                ctx.setFillColor(color)
+                ctx.fillPath()
+            }
+            ctx.setStrokeColor(CGColor(gray: 1.0, alpha: 0.85))
+            ctx.setLineWidth(max(1.0, scale))
+            ctx.strokeEllipse(in: CGRect(x: cx - radius, y: cy - radius, width: radius * 2, height: radius * 2))
+        }
+        return ctx.makeImage()
     }
 
     /// Immediately display a registered system cursor (e.g. "com.apple.coregraphics.Arrow" or "Wait").

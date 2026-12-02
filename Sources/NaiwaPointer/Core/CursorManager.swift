@@ -6,14 +6,26 @@ import Combine
 final class CursorManager: ObservableObject {
     static let shared = CursorManager()
 
+    @Published var isNaiwaEnabled: Bool {
+        didSet {
+            if isNaiwaEnabled {
+                applyAllCursors()
+            } else {
+                restoreAllSystemCursors()
+            }
+        }
+    }
+
     @Published var cursorSize: Double {
         didSet {
             UserDefaults.standard.set(cursorSize, forKey: Keys.cursorSize)
-            if isSliderDragging {
-                scheduleLiveArrowResize()
-            } else {
-                applyLiveArrowNow()
-                scheduleFullApplyAll(delayMs: 60)
+            if isNaiwaEnabled {
+                if isSliderDragging {
+                    scheduleLiveArrowResize()
+                } else {
+                    applyLiveArrowNow()
+                    scheduleFullApplyAll(delayMs: 60)
+                }
             }
         }
     }
@@ -21,9 +33,11 @@ final class CursorManager: ObservableObject {
     @Published var colorPreset: NaiwaColorPreset {
         didSet {
             UserDefaults.standard.set(colorPreset.rawValue, forKey: Keys.colorPreset)
-            applyLiveArrowNow()
-            let affected = CursorSlotID.allCases.filter { slotColorOverrides[$0] == nil }
-            applySlotsAsync(affected)
+            if isNaiwaEnabled {
+                applyLiveArrowNow()
+                let affected = CursorSlotID.allCases.filter { slotColorOverrides[$0] == nil }
+                applySlotsAsync(affected)
+            }
         }
     }
 
@@ -78,6 +92,9 @@ final class CursorManager: ObservableObject {
             self.slotColorOverrides = [:]
         }
 
+        // Always default to Naiwa mode on app launch
+        self.isNaiwaEnabled = true
+
         setupSystemObservers()
         applyAllCursors()
     }
@@ -90,7 +107,7 @@ final class CursorManager: ObservableObject {
             queue: .main
         ) { [weak self] _ in
             Task { @MainActor in
-                guard let self else { return }
+                guard let self, self.isNaiwaEnabled else { return }
                 try? await Task.sleep(for: .milliseconds(600))
                 self.applyAllCursors()
             }
@@ -102,7 +119,7 @@ final class CursorManager: ObservableObject {
             queue: .main
         ) { [weak self] _ in
             Task { @MainActor in
-                guard let self else { return }
+                guard let self, self.isNaiwaEnabled else { return }
                 try? await Task.sleep(for: .milliseconds(300))
                 self.applyAllCursors()
             }
@@ -123,16 +140,20 @@ final class CursorManager: ObservableObject {
             if slotColorOverrides[slot] == nil { return }
             slotColorOverrides.removeValue(forKey: slot)
         }
-        apply(slot: slot)
-        NSCursor.arrow.set()
+        if isNaiwaEnabled {
+            apply(slot: slot)
+            NSCursor.arrow.set()
+        }
     }
 
     func clearAllColorOverrides() {
         let affected = Array(slotColorOverrides.keys)
         guard !affected.isEmpty else { return }
         slotColorOverrides.removeAll()
-        applySlotsAsync(affected)
-        NSCursor.arrow.set()
+        if isNaiwaEnabled {
+            applySlotsAsync(affected)
+            NSCursor.arrow.set()
+        }
     }
 
     func image(for slot: CursorSlotID) -> NSImage? {
@@ -242,6 +263,7 @@ final class CursorManager: ObservableObject {
 
     func setSliderDragging(_ dragging: Bool) {
         isSliderDragging = dragging
+        guard isNaiwaEnabled else { return }
         if dragging {
             // Cancel any in-flight full batch render while user is actively scrubbing
             fullApplyTask?.cancel()
@@ -257,7 +279,7 @@ final class CursorManager: ObservableObject {
     /// Ultra-fast (~1ms) live update of ONLY the active Arrow cursor while dragging the slider,
     /// forcing WindowServer to repaint the visible cursor immediately with zero UI stutter.
     private func applyLiveArrowNow() {
-        guard CGSCursorBridge.shared.isAvailable else { return }
+        guard isNaiwaEnabled, CGSCursorBridge.shared.isAvailable else { return }
         guard let img = image(for: .arrow),
               let cgSource = img.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return }
 
@@ -486,7 +508,7 @@ final class CursorManager: ObservableObject {
                 return results
             }.value
 
-            guard !Task.isCancelled, let self, self.applyGeneration == gen else { return }
+            guard !Task.isCancelled, let self, self.isNaiwaEnabled, self.applyGeneration == gen else { return }
 
             for item in outputs {
                 CGSCursorBridge.shared.registerPrepared(
@@ -507,6 +529,20 @@ final class CursorManager: ObservableObject {
         guard CGSCursorBridge.shared.isAvailable else { return }
         applyLiveArrowNow()
         applySlotsAsync(CursorSlotID.allCases)
+    }
+
+    func restoreAllSystemCursors() {
+        liveResizeTask?.cancel()
+        fullApplyTask?.cancel()
+        applyGeneration += 1
+        CGSCursorBridge.shared.unregisterAllHIServicesCursors()
+        for slot in CursorSlotID.allCases {
+            for name in slot.systemCursorNames {
+                CGSCursorBridge.shared.restoreToMacOSDefault(cursorName: name)
+            }
+        }
+        CGSCursorBridge.shared.setActiveRegisteredCursor(named: "com.apple.coregraphics.Arrow")
+        NSCursor.arrow.set()
     }
 
     @discardableResult

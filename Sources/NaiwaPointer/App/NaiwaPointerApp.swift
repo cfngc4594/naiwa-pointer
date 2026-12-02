@@ -28,7 +28,7 @@ struct NaiwaPointerApp: App {
         MenuBarExtra {
             MenuBarView(manager: manager)
         } label: {
-            Image(systemName: "cursorarrow.click.2")
+            Image(systemName: manager.isNaiwaEnabled ? "cursorarrow.click.2" : "cursorarrow")
                 .symbolRenderingMode(.hierarchical)
         }
         .menuBarExtraStyle(.window)
