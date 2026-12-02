@@ -8,7 +8,7 @@ umask 077
 : "${SOURCE_SHA:?Set SOURCE_SHA}"
 : "${RELEASE_VERSION:?Set RELEASE_VERSION}"
 : "${BUILD_NUMBER:?Set BUILD_NUMBER}"
-: "${APPLE_CERTIFICATE_P12_BASE64:?Configure the signing environment secrets}"
+: "${APPLE_CERTIFICATE_P12_BASE64:?Configure the organization signing secrets}"
 : "${APPLE_CERTIFICATE_PASSWORD:?Configure APPLE_CERTIFICATE_PASSWORD}"
 : "${APPLE_API_PRIVATE_KEY:?Configure APPLE_API_PRIVATE_KEY}"
 : "${APPLE_API_KEY_ID:?Configure APPLE_API_KEY_ID}"
@@ -146,7 +146,7 @@ manifest = {
     'signing_certificate_sha1': os.environ['APPLE_SIGNING_IDENTITY'].upper(),
     'dmg_notarization_id': dmg_receipt['id'],
     'dmg_filename': dmg.name, 'dmg_sha256': digest,
-    'release_workflow_sha': os.environ.get('GITHUB_SHA', ''),
+    'release_workflow_sha': os.environ['SOURCE_SHA'],
     'workflow_run': '{}/actions/runs/{}'.format(os.environ.get('GITHUB_REPOSITORY', ''), os.environ.get('GITHUB_RUN_ID', '')),
 }
 (dmg.parent / 'release.json').write_text(json.dumps(manifest, indent=2) + '\n')

@@ -156,6 +156,7 @@ class SigningTests(unittest.TestCase):
                          {'NaiwaPointer-1.0.0-arm64.dmg', 'release.json', 'SHA256SUMS.txt'})
         manifest = json.loads((output / 'release.json').read_text())
         self.assertEqual(manifest['team_id'], 'ABCDEFGHIJ')
+        self.assertEqual(manifest['release_workflow_sha'], self.env['SOURCE_SHA'])
         self.assertEqual(manifest['dmg_notarization_id'], 'test-submission')
         self.assertNotIn('app_notarization_id', manifest)
 

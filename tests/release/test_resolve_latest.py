@@ -41,15 +41,15 @@ class ResolveLatestTests(unittest.TestCase):
         self.git('update-ref', 'refs/remotes/origin/main', sha)
         return sha
 
-    def test_reads_main_sha_and_version_without_running_shell(self):
+    def test_reads_source_sha_without_running_shell(self):
         sha = self.repository()
-        self.assertEqual(resolve.resolve_source(self.source), (sha, '1.2.3'))
+        self.assertEqual(resolve.resolve_source(self.source), sha)
         self.assertFalse((self.root / 'must-not-execute').exists())
 
-    def test_uses_committed_version_even_if_working_tree_changes(self):
+    def test_source_sha_is_fixed_even_if_working_tree_changes(self):
         sha = self.repository()
         self.script.write_text('<key>CFBundleShortVersionString</key><string>9.9.9</string>')
-        self.assertEqual(resolve.resolve_source(self.source), (sha, '1.2.3'))
+        self.assertEqual(resolve.resolve_source(self.source), sha)
 
     def test_keeps_fixed_commit_when_main_advances(self):
         sha = self.repository()
@@ -58,17 +58,18 @@ class ResolveLatestTests(unittest.TestCase):
         self.git('-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', 'commit', '-qm', 'next version')
         self.git('update-ref', 'refs/remotes/origin/main', self.git('rev-parse', 'HEAD'))
         self.git('checkout', '--detach', sha)
-        self.assertEqual(resolve.resolve_source(self.source), (sha, '1.2.3'))
+        self.assertEqual(resolve.resolve_source(self.source), sha)
 
     def test_resolves_commit_without_remote_tracking_history(self):
         sha = self.repository()
         self.git('update-ref', '-d', 'refs/remotes/origin/main')
-        self.assertEqual(resolve.resolve_source(self.source), (sha, '1.2.3'))
+        self.assertEqual(resolve.resolve_source(self.source), sha)
 
     def test_cli_rejects_checkout_different_from_workflow_commit(self):
         sha = self.repository()
         argv = ['resolve_latest.py', '--source-dir', str(self.source)]
-        with patch.object(sys, 'argv', argv), patch.dict(os.environ, SOURCE_SHA='0' * 40, GITHUB_REPOSITORY='owner/repo'), \
+        with patch.object(sys, 'argv', argv), patch.dict(os.environ, SOURCE_SHA='0' * 40, GITHUB_REPOSITORY='owner/repo',
+                           GITHUB_EVENT_NAME='workflow_dispatch', GITHUB_REF='refs/heads/main', REQUESTED_VERSION='1.2.3'), \
                 patch.object(resolve, 'github_exists') as lookup, \
                 contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
             with self.assertRaises(SystemExit):
@@ -76,15 +77,19 @@ class ResolveLatestTests(unittest.TestCase):
         self.assertNotEqual(sha, '0' * 40)
         lookup.assert_not_called()
 
-    def test_rejects_ambiguous_version(self):
-        self.repository(extra='<key>CFBundleShortVersionString</key><string>2.0.0</string>')
-        with self.assertRaisesRegex(ValueError, 'uniquely'):
-            resolve.resolve_source(self.source)
+    def test_tag_version_is_independent_of_manual_input(self):
+        self.assertEqual(resolve.resolve_version('push', 'refs/tags/v2.4.6', '9.9.9'), '2.4.6')
 
-    def test_rejects_non_numeric_source_version(self):
-        self.repository(version='$(touch /tmp/must-not-execute)')
-        with self.assertRaisesRegex(ValueError, 'Version'):
-            resolve.resolve_source(self.source)
+    def test_manual_version_has_no_v_prefix(self):
+        self.assertEqual(resolve.resolve_version('workflow_dispatch', 'refs/heads/main', '1.2.3'), '1.2.3')
+        for version in ('', 'v1.2.3', '01.2.3', '1.2.3-rc.1', '$(id)'):
+            with self.subTest(version=version), self.assertRaises(ValueError):
+                resolve.resolve_version('workflow_dispatch', 'refs/heads/main', version)
+
+    def test_unsupported_tag_formats_are_rejected(self):
+        for ref in ('refs/heads/main', 'refs/tags/1.2.3', 'refs/tags/v1.2.3-rc.1', 'refs/tags/v$(id)'):
+            with self.subTest(ref=ref), self.assertRaises(ValueError):
+                resolve.resolve_version('push', ref)
 
     def test_existing_release_stops_without_increment(self):
         with patch.object(resolve, 'github_exists', return_value=True) as lookup:
@@ -118,11 +123,12 @@ class ResolveLatestTests(unittest.TestCase):
         self.assertEqual(lookup.call_args.args[0].get_header('Authorization'), 'Bearer test-token')
 
     def test_duplicate_version_emits_no_outputs_for_downstream_jobs(self):
+        sha = self.repository()
         output = self.root / 'outputs'
         output.touch()
         argv = ['resolve_latest.py', '--source-dir', str(self.source)]
-        with patch.object(sys, 'argv', argv), patch.dict(os.environ, GITHUB_OUTPUT=str(output), SOURCE_SHA='a' * 40, GITHUB_REPOSITORY='owner/repo'), \
-                patch.object(resolve, 'resolve_source', return_value=('a' * 40, '1.2.3')), \
+        with patch.object(sys, 'argv', argv), patch.dict(os.environ, GITHUB_OUTPUT=str(output), SOURCE_SHA=sha, GITHUB_REPOSITORY='owner/repo',
+                           GITHUB_EVENT_NAME='workflow_dispatch', GITHUB_REF='refs/heads/main', REQUESTED_VERSION='1.2.3'), \
                 patch.object(resolve, 'github_exists', return_value=True), \
                 contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
             with self.assertRaises(SystemExit):

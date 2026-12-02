@@ -78,7 +78,8 @@ class ReleaseTests(unittest.TestCase):
         (app / 'Contents/Resources/AppIcon.icns').write_bytes(b'icon')
         (app / 'Contents/Resources/Cursors/arrow.png').write_bytes(b'cursor')
         info = {'CFBundleIdentifier': 'com.naiwa.pointer', 'CFBundleExecutable': 'NaiwaPointer',
-                'CFBundlePackageType': 'APPL', 'LSMinimumSystemVersion': '14.0'}
+                'CFBundlePackageType': 'APPL', 'LSMinimumSystemVersion': '14.0',
+                'CFBundleShortVersionString': '1.2.0', 'CFBundleVersion': '7'}
         with open(app / 'Contents/Info.plist', 'wb') as stream:
             plistlib.dump(info, stream)
         return app
@@ -122,6 +123,15 @@ class ReleaseTests(unittest.TestCase):
         self.assertEqual(info['CFBundleShortVersionString'], '1.2.0')
         metadata = json.loads((self.root / 'out/build.json').read_text())
         self.assertEqual(metadata['source_sha'], SHA)
+
+    def test_prepare_rejects_wrong_version_without_rewriting_the_bundle(self):
+        app = self.app()
+        plist = app / 'Contents/Info.plist'
+        original = plist.read_bytes()
+        with self.assertRaisesRegex(ValueError, 'bundle metadata'):
+            release.prepare(self.root / 'source', self.root / 'out', SHA, '2.0.0', '7')
+        self.assertEqual(plist.read_bytes(), original)
+        self.assertFalse((self.root / 'out').exists())
 
     def test_bundle_rejects_extra_executable_and_symlink(self):
         app = self.app()
@@ -223,6 +233,13 @@ class ReleaseTests(unittest.TestCase):
         self.assertIn('--repo example/release', calls[0])
         self.assertIn('--target ' + SHA, calls[0])
         self.assertEqual((output / 'NaiwaPointer-1.2.0-arm64.dmg').read_bytes(), before)
+
+    def test_annotated_event_object_does_not_replace_source_commit_in_metadata(self):
+        _, env = self.publication()
+        env['GITHUB_SHA'] = 'c' * 40
+        result = self.run_publisher(env)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('--target ' + SHA, (self.root / 'gh-calls').read_text())
 
     def test_publish_rejects_foreign_source_repository(self):
         output, env = self.publication()

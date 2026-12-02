@@ -6,7 +6,6 @@ set -euo pipefail
 : "${RELEASE_VERSION:?Set RELEASE_VERSION}"
 : "${BUILD_NUMBER:?Set BUILD_NUMBER}"
 : "${GITHUB_REPOSITORY:?Set GITHUB_REPOSITORY}"
-: "${GITHUB_SHA:?Set GITHUB_SHA}"
 : "${GH_TOKEN:?Set GH_TOKEN}"
 
 TOOLS_DIR="$(cd "$(dirname "$0")" && pwd)"
@@ -28,7 +27,7 @@ with open(output / 'release.json') as stream:
 expected = {
     'source_repository': 'massbug/naiwa-pointer', 'source_sha': os.environ['SOURCE_SHA'],
     'version': os.environ['RELEASE_VERSION'], 'build_number': os.environ['BUILD_NUMBER'],
-    'architecture': 'arm64', 'dmg_filename': name, 'release_workflow_sha': os.environ['GITHUB_SHA'],
+    'architecture': 'arm64', 'dmg_filename': name, 'release_workflow_sha': os.environ['SOURCE_SHA'],
 }
 if not all(manifest.get(k) == v for k, v in expected.items()):
     raise SystemExit('Release metadata mismatch')
