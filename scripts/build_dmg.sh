@@ -83,11 +83,11 @@ tell application "Finder"
     set the bounds of container window to {200, 120, 800, 528}
     set viewOptions to the icon view options of container window
     set arrangement of viewOptions to not arranged
-    set icon size of viewOptions to 78
+    set icon size of viewOptions to 96
     set text size of viewOptions to 12
     set background picture of viewOptions to file ".background:background.png"
-    set position of item "NaiwaPointer.app" of container window to {161, 206}
-    set position of item "Applications" of container window to {438, 206}
+    set position of item "NaiwaPointer.app" of container window to {120, 198}
+    set position of item "Applications" of container window to {480, 198}
     close
     open
     update without registering applications
