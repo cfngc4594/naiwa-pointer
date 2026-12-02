@@ -428,19 +428,37 @@ private struct ColorSwatchDot: View {
                         .strokeBorder(colorScheme == .dark ? Color.white.opacity(0.85) : Color.black.opacity(0.65), lineWidth: 1.5)
                         .frame(width: 23, height: 23)
                 }
-                Circle()
-                    .fill(
-                        LinearGradient(
-                            colors: [color.opacity(0.95), color],
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
-                        )
-                    )
+                if let gradRGBs = preset.swatchGradientRGBs {
+                    let stops = gradRGBs.map { Color(red: $0.0, green: $0.1, blue: $0.2) }
+                    Group {
+                        if preset == .rainbowFlow {
+                            Circle()
+                                .fill(AngularGradient(colors: stops, center: .center))
+                        } else {
+                            Circle()
+                                .fill(LinearGradient(colors: stops, startPoint: .topLeading, endPoint: .bottomTrailing))
+                        }
+                    }
                     .frame(width: isSelected ? 16 : 18, height: isSelected ? 16 : 18)
                     .overlay(
                         Circle()
-                            .strokeBorder(Color.white.opacity(colorScheme == .dark ? 0.16 : 0.35), lineWidth: 0.6)
+                            .strokeBorder(Color.white.opacity(colorScheme == .dark ? 0.24 : 0.45), lineWidth: 0.7)
                     )
+                } else {
+                    Circle()
+                        .fill(
+                            LinearGradient(
+                                colors: [color.opacity(0.95), color],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            )
+                        )
+                        .frame(width: isSelected ? 16 : 18, height: isSelected ? 16 : 18)
+                        .overlay(
+                            Circle()
+                                .strokeBorder(Color.white.opacity(colorScheme == .dark ? 0.16 : 0.35), lineWidth: 0.6)
+                        )
+                }
             }
             .frame(width: 23, height: 23)
         }

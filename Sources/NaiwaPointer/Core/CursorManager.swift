@@ -322,7 +322,9 @@ final class CursorManager: ObservableObject {
 
     private enum SlotRenderInput: Sendable {
         case staticCursor(names: [String], cgImage: CGImage, pointSize: CGSize, hotSpot: CGPoint)
+        case animatedFlowCursor(names: [String], baseCG: CGImage, spec: AnimatedGradientSpec, pointSize: CGSize, hotSpot: CGPoint)
         case animatedWait(names: [String], back: CGImage, wheel: CGImage, hands: CGImage, wheelRect: CGRect, pointSize: CGSize, hotSpot: CGPoint)
+        case animatedFlowWait(names: [String], back: CGImage, wheel: CGImage, hands: CGImage, wheelRect: CGRect, spec: AnimatedGradientSpec, pointSize: CGSize, hotSpot: CGPoint)
     }
 
     private struct SlotRenderOutput: Sendable {
@@ -341,18 +343,34 @@ final class CursorManager: ObservableObject {
         for slot in slots {
             let scaled = CGFloat(cursorSize) * slot.sizeMultiplier
             let size = CGSize(width: scaled.rounded(), height: scaled.rounded())
+            let preset = effectiveColor(for: slot)
 
             if slot == .wait,
                let back = CursorSlotID.loadBundledImage(named: "naiwa_wait_back"),
                let wheel = CursorSlotID.loadBundledImage(named: "naiwa_wait_wheel"),
                let hands = CursorSlotID.loadBundledImage(named: "naiwa_wait_hands") {
-                let preset = effectiveColor(for: slot)
+                let wheelRect = CGRect(x: 0.2734, y: 0.2471, width: 0.4336, height: 0.4336)
+                if let spec = preset.animatedGradientSpec,
+                   let backCG = back.cgImage(forProposedRect: nil, context: nil, hints: nil),
+                   let wheelCG = wheel.cgImage(forProposedRect: nil, context: nil, hints: nil),
+                   let handsCG = hands.cgImage(forProposedRect: nil, context: nil, hints: nil) {
+                    inputs.append(.animatedFlowWait(
+                        names: slot.systemCursorNames,
+                        back: backCG,
+                        wheel: wheelCG,
+                        hands: handsCG,
+                        wheelRect: wheelRect,
+                        spec: spec,
+                        pointSize: size,
+                        hotSpot: slot.normalizedHotSpot
+                    ))
+                    continue
+                }
                 let rBack = NaiwaColorizer.shared.recolor(image: back, cacheKey: "wait_back", preset: preset)
                 let rHands = NaiwaColorizer.shared.recolor(image: hands, cacheKey: "wait_hands", preset: preset)
                 if let backCG = rBack.cgImage(forProposedRect: nil, context: nil, hints: nil),
                    let wheelCG = wheel.cgImage(forProposedRect: nil, context: nil, hints: nil),
                    let handsCG = rHands.cgImage(forProposedRect: nil, context: nil, hints: nil) {
-                    let wheelRect = CGRect(x: 0.2734, y: 0.2471, width: 0.4336, height: 0.4336)
                     inputs.append(.animatedWait(
                         names: slot.systemCursorNames,
                         back: backCG,
@@ -364,6 +382,19 @@ final class CursorManager: ObservableObject {
                     ))
                     continue
                 }
+            }
+
+            if let spec = preset.animatedGradientSpec,
+               let base = slot.bundledImage(),
+               let baseCG = base.cgImage(forProposedRect: nil, context: nil, hints: nil) {
+                inputs.append(.animatedFlowCursor(
+                    names: slot.systemCursorNames,
+                    baseCG: baseCG,
+                    spec: spec,
+                    pointSize: size,
+                    hotSpot: slot.normalizedHotSpot
+                ))
+                continue
             }
 
             if let img = image(for: slot),
@@ -406,6 +437,23 @@ final class CursorManager: ObservableObject {
                                 frameDuration: 0.0
                             ))
                         }
+                    case let .animatedFlowCursor(names, baseCG, spec, pointSize, hotSpot):
+                        if let sheets = NaiwaColorizer.renderAnimatedFlowSpriteSheets(
+                            from: baseCG,
+                            pointSize: pointSize,
+                            spec: spec,
+                            scales: [1, 2],
+                            frameCount: 24
+                        ) {
+                            results.append(SlotRenderOutput(
+                                names: names,
+                                images: sheets,
+                                pointSize: pointSize,
+                                hotSpot: hotSpot,
+                                frameCount: 24,
+                                frameDuration: 1.0 / 12.0
+                            ))
+                        }
                     case let .animatedWait(names, back, wheel, hands, wheelRect, pointSize, hotSpot):
                         if let sheets = CGSCursorBridge.renderAnimatedWheelSpriteSheets(
                             backCG: back,
@@ -414,6 +462,26 @@ final class CursorManager: ObservableObject {
                             wheelNormalizedRect: wheelRect,
                             pointSize: pointSize,
                             scales: [1, 2, 3],
+                            frameCount: 24
+                        ) {
+                            results.append(SlotRenderOutput(
+                                names: names,
+                                images: sheets,
+                                pointSize: pointSize,
+                                hotSpot: hotSpot,
+                                frameCount: 24,
+                                frameDuration: 1.0 / 24.0
+                            ))
+                        }
+                    case let .animatedFlowWait(names, back, wheel, hands, wheelRect, spec, pointSize, hotSpot):
+                        if let sheets = NaiwaColorizer.renderAnimatedFlowWaitSpriteSheets(
+                            backCG: back,
+                            wheelCG: wheel,
+                            handsCG: hands,
+                            wheelNormalizedRect: wheelRect,
+                            pointSize: pointSize,
+                            spec: spec,
+                            scales: [1, 2],
                             frameCount: 24
                         ) {
                             results.append(SlotRenderOutput(
@@ -460,53 +528,8 @@ final class CursorManager: ObservableObject {
 
     @discardableResult
     private func apply(slot: CursorSlotID) -> Bool {
-        let scaled = CGFloat(cursorSize) * slot.sizeMultiplier
-        let size = CGSize(width: scaled.rounded(), height: scaled.rounded())
-
-        // Use native 24-frame spinning rainbow wheel animation for .wait
-        if slot == .wait,
-           let back = CursorSlotID.loadBundledImage(named: "naiwa_wait_back"),
-           let wheel = CursorSlotID.loadBundledImage(named: "naiwa_wait_wheel"),
-           let hands = CursorSlotID.loadBundledImage(named: "naiwa_wait_hands") {
-            let preset = effectiveColor(for: slot)
-            let rBack = NaiwaColorizer.shared.recolor(image: back, cacheKey: "wait_back", preset: preset)
-            let rHands = NaiwaColorizer.shared.recolor(image: hands, cacheKey: "wait_hands", preset: preset)
-            let wheelRect = CGRect(x: 0.2734, y: 0.2471, width: 0.4336, height: 0.4336)
-            if let backCG = rBack.cgImage(forProposedRect: nil, context: nil, hints: nil),
-               let wheelCG = wheel.cgImage(forProposedRect: nil, context: nil, hints: nil),
-               let handsCG = rHands.cgImage(forProposedRect: nil, context: nil, hints: nil),
-               let sheets = CGSCursorBridge.renderAnimatedWheelSpriteSheets(
-                backCG: backCG,
-                wheelCG: wheelCG,
-                handsCG: handsCG,
-                wheelNormalizedRect: wheelRect,
-                pointSize: size,
-                scales: [1, 2, 3],
-                frameCount: 24
-               ) {
-                return CGSCursorBridge.shared.registerPrepared(
-                    cursorNames: slot.systemCursorNames,
-                    images: sheets,
-                    pointSize: size,
-                    normalizedHotSpot: slot.normalizedHotSpot,
-                    frameCount: 24,
-                    frameDuration: 1.0 / 24.0
-                )
-            }
-            return false
-        }
-
-        guard let img = image(for: slot),
-              let cgSource = img.cgImage(forProposedRect: nil, context: nil, hints: nil),
-              let rendered = CGSCursorBridge.renderHiDPICGImages(from: cgSource, pointSize: size, scales: [1, 2, 3, 4]) else {
-            return false
-        }
-        return CGSCursorBridge.shared.registerPrepared(
-            cursorNames: slot.systemCursorNames,
-            images: rendered,
-            pointSize: size,
-            normalizedHotSpot: slot.normalizedHotSpot
-        )
+        applySlotsAsync([slot])
+        return true
     }
 
     private func restore(slot: CursorSlotID) {

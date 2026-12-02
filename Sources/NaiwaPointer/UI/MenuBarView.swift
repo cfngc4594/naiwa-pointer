@@ -78,7 +78,7 @@ struct MenuBarView: View {
                         .foregroundStyle(.secondary)
                 }
 
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 8), spacing: 6) {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 10), spacing: 6) {
                     ForEach(NaiwaColorPreset.allCases) { preset in
                         let selected = manager.colorPreset == preset
                         let rgb = preset.swatchRGB
@@ -86,14 +86,24 @@ struct MenuBarView: View {
                         Button {
                             manager.colorPreset = preset
                         } label: {
-                            Circle()
-                                .fill(color)
-                                .frame(width: 18, height: 18)
-                                .overlay(
-                                    Circle()
-                                        .strokeBorder(Color.primary.opacity(selected ? 0.85 : 0.15), lineWidth: selected ? 2 : 1)
-                                )
-                                .scaleEffect(selected ? 1.12 : 1.0)
+                            Group {
+                                if let gradRGBs = preset.swatchGradientRGBs {
+                                    let stops = gradRGBs.map { Color(red: $0.0, green: $0.1, blue: $0.2) }
+                                    if preset == .rainbowFlow {
+                                        Circle().fill(AngularGradient(colors: stops, center: .center))
+                                    } else {
+                                        Circle().fill(LinearGradient(colors: stops, startPoint: .topLeading, endPoint: .bottomTrailing))
+                                    }
+                                } else {
+                                    Circle().fill(color)
+                                }
+                            }
+                            .frame(width: 17, height: 17)
+                            .overlay(
+                                Circle()
+                                    .strokeBorder(Color.primary.opacity(selected ? 0.85 : 0.15), lineWidth: selected ? 2 : 1)
+                            )
+                            .scaleEffect(selected ? 1.12 : 1.0)
                         }
                         .buttonStyle(.plain)
                         .help(preset.title)
