@@ -1,0 +1,190 @@
+name: Release macOS DMG
+run-name: Release macOS DMG from ${{ github.sha }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      sign_and_publish:
+        description: 'Sign, notarize and publish; disable to build only'
+        type: boolean
+        required: true
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-macos-${{ github.repository }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  SOURCE_SHA: ${{ github.sha }}
+  BUILD_NUMBER: ${{ github.run_number }}
+  DEVELOPER_DIR: /Applications/Xcode_26.2.app/Contents/Developer
+
+jobs:
+  prepare:
+    name: Resolve release version
+    if: github.ref == 'refs/heads/main' && github.repository == 'massbug/naiwa-pointer'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.resolve.outputs.version }}
+    steps:
+      - name: Check out the exact main commit selected for this run
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Read committed version and reject existing releases
+        id: resolve
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 scripts/ci/resolve_latest.py \
+            --source-dir "$GITHUB_WORKSPACE"
+
+  build:
+    name: Build approved source without signing credentials
+    needs: prepare
+    env:
+      RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
+    runs-on: macos-15
+    timeout-minutes: 25
+    outputs:
+      archive_sha256: ${{ steps.build.outputs.archive_sha256 }}
+      artifact_id: ${{ steps.upload.outputs.artifact-id }}
+    steps:
+      - name: Check out source and release tools at the original workflow commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Select build Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12.10'
+      - name: Install icon dependency in build job only
+        run: |
+          python3 -m pip install --disable-pip-version-check --require-hashes --only-binary=:all: -r scripts/ci/requirements-build.txt
+      - name: Build, validate and archive
+        id: build
+        env:
+          SOURCE_DIR: ${{ github.workspace }}
+          OUTPUT_DIR: ${{ runner.temp }}/unsigned
+        run: bash scripts/ci/build.sh
+      - name: Upload unsigned build from this run
+        id: upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: unsigned-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/unsigned/
+          if-no-files-found: error
+          retention-days: 14
+
+  sign:
+    name: Approve, sign and notarize
+    needs: [prepare, build]
+    env:
+      RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
+    if: inputs.sign_and_publish
+    runs-on: macos-15
+    timeout-minutes: 90
+    environment: macos-signing
+    outputs:
+      artifact_id: ${{ steps.upload.outputs.artifact-id }}
+    steps:
+      - name: Check out trusted release tools on a clean runner
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Download only the artifact produced by this build job
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.build.outputs.artifact_id }}
+          path: ${{ runner.temp }}/unsigned
+          merge-multiple: true
+          digest-mismatch: error
+      - name: Validate and safely extract before exposing credentials
+        env:
+          ARCHIVE_SHA256: ${{ needs.build.outputs.archive_sha256 }}
+        run: |
+          python3 scripts/ci/release.py unpack \
+            --sha "$SOURCE_SHA" --version "$RELEASE_VERSION" --build "$BUILD_NUMBER" \
+            --archive "$RUNNER_TEMP/unsigned/unsigned.zip" \
+            --digest "$ARCHIVE_SHA256" --output "$RUNNER_TEMP/unpacked"
+      - name: Sign app and DMG, notarize final DMG and verify distribution
+        env:
+          APP_PATH: ${{ runner.temp }}/unpacked/NaiwaPointer.app
+          OUTPUT_DIR: ${{ runner.temp }}/signed
+          APPLE_CERTIFICATE_P12_BASE64: ${{ secrets.APPLE_CERTIFICATE_P12_BASE64 }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_API_PRIVATE_KEY: ${{ secrets.APPLE_API_PRIVATE_KEY }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER_ID: ${{ secrets.APPLE_API_ISSUER_ID }}
+          APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
+          APPLE_SIGNING_IDENTITY: ${{ vars.APPLE_SIGNING_IDENTITY }}
+        run: bash scripts/ci/sign.sh
+      - name: Retain public notarization receipts and diagnostics
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: notarization-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/notarization/*.json
+          if-no-files-found: ignore
+          retention-days: 14
+      - name: Upload only final public deliverables
+        id: upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: signed-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/signed/*.dmg
+            ${{ runner.temp }}/signed/SHA256SUMS.txt
+            ${{ runner.temp }}/signed/release.json
+          if-no-files-found: error
+          retention-days: 14
+      - name: Remove remaining local signing inputs and intermediates
+        if: always()
+        run: |
+          rm -rf "$RUNNER_TEMP/unpacked" "$RUNNER_TEMP/unsigned"
+          # sign.sh also traps normal failures; hosted runners are destroyed on cancellation.
+          for signing_dir in "$RUNNER_TEMP"/naiwa-signing.*; do
+            if [[ -d "$signing_dir" ]]; then
+              security delete-keychain "$signing_dir/signing.keychain-db" >/dev/null 2>&1 || true
+              rm -rf "$signing_dir"
+            fi
+          done
+
+  publish:
+    name: Publish verified DMG to this repository
+    needs: [prepare, sign]
+    env:
+      RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Check out release tools at the original workflow commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Download only this signing job's deliverables
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.sign.outputs.artifact_id }}
+          path: ${{ runner.temp }}/release
+          merge-multiple: true
+          digest-mismatch: error
+      - name: Verify metadata and publish without Apple credentials
+        env:
+          OUTPUT_DIR: ${{ runner.temp }}/release
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/ci/publish.sh

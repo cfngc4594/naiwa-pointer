@@ -6,3 +6,11 @@ build/
 *.xcworkspace
 xcuserdata/
 DerivedData/
+
+__pycache__/
+*.py[cod]
+
+.idea/
+*.p8
+*.p12
+*.keychain-db
