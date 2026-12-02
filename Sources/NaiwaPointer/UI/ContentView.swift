@@ -53,10 +53,10 @@ struct ContentView: View {
                     .padding(.leading, 12)
                     .padding(.bottom, 12)
 
-                // Right: Airy 3x4 cursor gallery
+                // Right: Airy 4x4 cursor gallery
                 cursorGridPane
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .padding(.top, 42)
+                    .padding(.top, 38)
                     .padding(.trailing, 14)
                     .padding(.bottom, 12)
             }
@@ -68,7 +68,7 @@ struct ContentView: View {
                 .padding(.trailing, 14)
                 .ignoresSafeArea(.container, edges: .top)
         }
-        .frame(width: 760, height: 514)
+        .frame(width: 760, height: 480)
     }
 
     // MARK: - Top-Right 2-Segment Mode Switcher
