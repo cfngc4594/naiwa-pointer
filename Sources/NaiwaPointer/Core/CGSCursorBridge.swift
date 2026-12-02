@@ -292,13 +292,26 @@ final class CGSCursorBridge {
     static func renderHiDPICGImages(
         from cgSource: CGImage,
         pointSize: CGSize,
-        scales: [CGFloat] = [1, 2, 3, 4]
+        scales: [CGFloat] = [1, 2, 3, 4],
+        normalizedHotSpot: CGPoint? = nil,
+        showHotspotDot: Bool = false
     ) -> [CGImage]? {
+        let hotPt: CGPoint? = (showHotspotDot && normalizedHotSpot != nil)
+            ? CGPoint(
+                x: (normalizedHotSpot!.x * pointSize.width).rounded(),
+                y: (normalizedHotSpot!.y * pointSize.height).rounded()
+            )
+            : nil
         var result: [CGImage] = []
         result.reserveCapacity(scales.count)
         for scale in scales {
             let pxSize = CGSize(width: pointSize.width * scale, height: pointSize.height * scale)
-            guard let img = renderCGImage(fromCGImage: cgSource, pixelSize: pxSize) else {
+            guard let img = renderCGImage(
+                fromCGImage: cgSource,
+                pixelSize: pxSize,
+                scale: scale,
+                hotSpotInPoints: hotPt
+            ) else {
                 return nil
             }
             result.append(img)
@@ -314,8 +327,16 @@ final class CGSCursorBridge {
         wheelNormalizedRect: CGRect,
         pointSize: CGSize,
         scales: [CGFloat] = [1, 2, 3],
-        frameCount: Int = 24
+        frameCount: Int = 24,
+        normalizedHotSpot: CGPoint? = nil,
+        showHotspotDot: Bool = false
     ) -> [CGImage]? {
+        let hotPt: CGPoint? = (showHotspotDot && normalizedHotSpot != nil)
+            ? CGPoint(
+                x: (normalizedHotSpot!.x * pointSize.width).rounded(),
+                y: (normalizedHotSpot!.y * pointSize.height).rounded()
+            )
+            : nil
         var sheets: [CGImage] = []
         sheets.reserveCapacity(scales.count)
         for scale in scales {
@@ -326,7 +347,9 @@ final class CGSCursorBridge {
                 handsCG: handsCG,
                 wheelNormalizedRect: wheelNormalizedRect,
                 framePixelSize: framePx,
-                frameCount: frameCount
+                scale: scale,
+                frameCount: frameCount,
+                hotSpotInPoints: hotPt
             ) else {
                 return nil
             }
@@ -433,7 +456,34 @@ final class CGSCursorBridge {
         return false
     }
 
-    private static func renderCGImage(fromCGImage cgImage: CGImage, pixelSize: CGSize) -> CGImage? {
+    /// Draw a crisp, high-contrast red-with-white-halo hotspot dot at the exact click pixel.
+    private static func drawHotspotMarker(in ctx: CGContext, at center: CGPoint, scale: CGFloat) {
+        ctx.saveGState()
+
+        // 1. Subtle dark outer ring for contrast on pure white backgrounds
+        let darkR = 3.1 * scale
+        ctx.setFillColor(CGColor(srgbRed: 0, green: 0, blue: 0, alpha: 0.42))
+        ctx.fillEllipse(in: CGRect(x: center.x - darkR, y: center.y - darkR, width: darkR * 2, height: darkR * 2))
+
+        // 2. Crisp white halo ring for contrast on dark backgrounds
+        let whiteR = 2.65 * scale
+        ctx.setFillColor(CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 0.96))
+        ctx.fillEllipse(in: CGRect(x: center.x - whiteR, y: center.y - whiteR, width: whiteR * 2, height: whiteR * 2))
+
+        // 3. Vivid crimson core dot at exact hotspot center
+        let redR = 1.75 * scale
+        ctx.setFillColor(CGColor(srgbRed: 1.0, green: 0.23, blue: 0.29, alpha: 1.0))
+        ctx.fillEllipse(in: CGRect(x: center.x - redR, y: center.y - redR, width: redR * 2, height: redR * 2))
+
+        ctx.restoreGState()
+    }
+
+    private static func renderCGImage(
+        fromCGImage cgImage: CGImage,
+        pixelSize: CGSize,
+        scale: CGFloat = 1.0,
+        hotSpotInPoints: CGPoint? = nil
+    ) -> CGImage? {
         let w = max(1, Int(pixelSize.width.rounded()))
         let h = max(1, Int(pixelSize.height.rounded()))
         guard let colorSpace = CGColorSpace(name: CGColorSpace.sRGB),
@@ -453,6 +503,11 @@ final class CGSCursorBridge {
         let rect = CGRect(x: 0, y: 0, width: w, height: h)
         ctx.clear(rect)
         ctx.draw(cgImage, in: rect)
+
+        if let hotPt = hotSpotInPoints {
+            let center = CGPoint(x: hotPt.x * scale, y: CGFloat(h) - hotPt.y * scale)
+            drawHotspotMarker(in: ctx, at: center, scale: scale)
+        }
         return ctx.makeImage()
     }
 
@@ -462,7 +517,9 @@ final class CGSCursorBridge {
         handsCG: CGImage,
         wheelNormalizedRect: CGRect,
         framePixelSize: CGSize,
-        frameCount: Int
+        scale: CGFloat = 1.0,
+        frameCount: Int,
+        hotSpotInPoints: CGPoint? = nil
     ) -> CGImage? {
         let fw = max(1, Int(framePixelSize.width.rounded()))
         let fh = max(1, Int(framePixelSize.height.rounded()))
@@ -514,6 +571,12 @@ final class CGSCursorBridge {
 
             // 3. Draw Naiwa's gripping fingers on top of the wheel rim
             ctx.draw(handsCG, in: frameRect)
+
+            // 4. Optional hotspot indicator dot on top
+            if let hotPt = hotSpotInPoints {
+                let center = CGPoint(x: hotPt.x * scale, y: frameOriginY + (h - hotPt.y * scale))
+                drawHotspotMarker(in: ctx, at: center, scale: scale)
+            }
         }
 
         return ctx.makeImage()

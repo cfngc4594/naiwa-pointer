@@ -37,6 +37,16 @@ final class CursorManager: ObservableObject {
         }
     }
 
+    @Published var showHotspotIndicator: Bool {
+        didSet {
+            UserDefaults.standard.set(showHotspotIndicator, forKey: Keys.showHotspotIndicator)
+            if isNaiwaEnabled {
+                applyLiveArrowNow()
+                applySlotsAsync(CursorSlotID.allCases.filter { enabledSlots.contains($0) })
+            }
+        }
+    }
+
     @Published var colorPreset: NaiwaColorPreset {
         didSet {
             UserDefaults.standard.set(colorPreset.rawValue, forKey: Keys.colorPreset)
@@ -77,6 +87,7 @@ final class CursorManager: ObservableObject {
         static let knownSlots = "naiwa.knownSlots"
         static let colorPreset = "naiwa.colorPreset"
         static let slotColorOverrides = "naiwa.slotColorOverrides"
+        static let showHotspotIndicator = "naiwa.showHotspotIndicator"
     }
 
     private var observers: [NSObjectProtocol] = []
@@ -91,6 +102,8 @@ final class CursorManager: ObservableObject {
         } else {
             self.keepActiveOnQuit = true
         }
+
+        self.showHotspotIndicator = UserDefaults.standard.bool(forKey: Keys.showHotspotIndicator)
 
         if let rawColor = UserDefaults.standard.string(forKey: Keys.colorPreset),
            let savedColor = NaiwaColorPreset(rawValue: rawColor) {
@@ -275,7 +288,13 @@ final class CursorManager: ObservableObject {
 
         let scaled = CGFloat(cursorSize) * CursorSlotID.arrow.sizeMultiplier
         let size = CGSize(width: scaled.rounded(), height: scaled.rounded())
-        guard let rendered = CGSCursorBridge.renderHiDPICGImages(from: cgSource, pointSize: size, scales: [1, 2]) else {
+        guard let rendered = CGSCursorBridge.renderHiDPICGImages(
+            from: cgSource,
+            pointSize: size,
+            scales: [1, 2],
+            normalizedHotSpot: CursorSlotID.arrow.normalizedHotSpot,
+            showHotspotDot: showHotspotIndicator
+        ) else {
             return
         }
         CGSCursorBridge.shared.registerPrepared(
@@ -387,6 +406,7 @@ final class CursorManager: ObservableObject {
         applyGeneration += 1
         let gen = applyGeneration
         let inputs = buildRenderInputs(for: slots)
+        let showDot = showHotspotIndicator
 
         fullApplyTask = Task { [weak self] in
             let outputs: [SlotRenderOutput] = await Task.detached(priority: .userInitiated) {
@@ -396,7 +416,13 @@ final class CursorManager: ObservableObject {
                     if Task.isCancelled { return [] }
                     switch input {
                     case let .staticCursor(names, cgImage, pointSize, hotSpot):
-                        if let imgs = CGSCursorBridge.renderHiDPICGImages(from: cgImage, pointSize: pointSize, scales: [1, 2, 3, 4]) {
+                        if let imgs = CGSCursorBridge.renderHiDPICGImages(
+                            from: cgImage,
+                            pointSize: pointSize,
+                            scales: [1, 2, 3, 4],
+                            normalizedHotSpot: hotSpot,
+                            showHotspotDot: showDot
+                        ) {
                             results.append(SlotRenderOutput(
                                 names: names,
                                 images: imgs,
@@ -414,7 +440,9 @@ final class CursorManager: ObservableObject {
                             wheelNormalizedRect: wheelRect,
                             pointSize: pointSize,
                             scales: [1, 2, 3],
-                            frameCount: 24
+                            frameCount: 24,
+                            normalizedHotSpot: hotSpot,
+                            showHotspotDot: showDot
                         ) {
                             results.append(SlotRenderOutput(
                                 names: names,
@@ -482,7 +510,9 @@ final class CursorManager: ObservableObject {
                 wheelNormalizedRect: wheelRect,
                 pointSize: size,
                 scales: [1, 2, 3],
-                frameCount: 24
+                frameCount: 24,
+                normalizedHotSpot: slot.normalizedHotSpot,
+                showHotspotDot: showHotspotIndicator
                ) {
                 return CGSCursorBridge.shared.registerPrepared(
                     cursorNames: slot.systemCursorNames,
@@ -498,7 +528,13 @@ final class CursorManager: ObservableObject {
 
         guard let img = image(for: slot),
               let cgSource = img.cgImage(forProposedRect: nil, context: nil, hints: nil),
-              let rendered = CGSCursorBridge.renderHiDPICGImages(from: cgSource, pointSize: size, scales: [1, 2, 3, 4]) else {
+              let rendered = CGSCursorBridge.renderHiDPICGImages(
+                from: cgSource,
+                pointSize: size,
+                scales: [1, 2, 3, 4],
+                normalizedHotSpot: slot.normalizedHotSpot,
+                showHotspotDot: showHotspotIndicator
+              ) else {
             return false
         }
         return CGSCursorBridge.shared.registerPrepared(

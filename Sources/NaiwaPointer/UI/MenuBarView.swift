@@ -101,6 +101,11 @@ struct MenuBarView: View {
                 }
             }
 
+            Toggle("显示判定点", isOn: $manager.showHotspotIndicator)
+                .toggleStyle(.switch)
+                .controlSize(.mini)
+                .font(.system(size: 11.5, weight: .medium))
+
             Divider()
 
             VStack(spacing: 4) {
