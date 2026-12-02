@@ -51,7 +51,7 @@ struct ContentView: View {
                     .frame(width: 232)
                     .padding(.top, 38)
                     .padding(.leading, 12)
-                    .padding(.bottom, 12)
+                    .padding(.bottom, 24)
 
                 // Right: Airy 4x4 cursor gallery
                 cursorGridPane
