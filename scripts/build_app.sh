@@ -93,40 +93,9 @@ cp "$BIN_PATH" "$MACOS_DIR/$APP_NAME"
 cp "$BUILD_DIR/AppIcon.icns" "$RESOURCES_DIR/AppIcon.icns"
 cp "$ROOT_DIR/Sources/NaiwaPointer/Resources/Cursors/"*.png "$RESOURCES_DIR/Cursors/"
 
-cat > "$CONTENTS/Info.plist" << 'PLIST'
-<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0">
-<dict>
-    <key>CFBundleDevelopmentRegion</key>
-    <string>zh_CN</string>
-    <key>CFBundleDisplayName</key>
-    <string>奶蛙光标</string>
-    <key>CFBundleExecutable</key>
-    <string>NaiwaPointer</string>
-    <key>CFBundleIconFile</key>
-    <string>AppIcon</string>
-    <key>CFBundleIdentifier</key>
-    <string>com.naiwa.pointer</string>
-    <key>CFBundleInfoDictionaryVersion</key>
-    <string>6.0</string>
-    <key>CFBundleName</key>
-    <string>NaiwaPointer</string>
-    <key>CFBundlePackageType</key>
-    <string>APPL</string>
-    <key>CFBundleShortVersionString</key>
-    <string>1.0.0</string>
-    <key>CFBundleVersion</key>
-    <string>1</string>
-    <key>LSMinimumSystemVersion</key>
-    <string>14.0</string>
-    <key>NSHighResolutionCapable</key>
-    <true/>
-    <key>NSSupportsAutomaticGraphicsSwitching</key>
-    <true/>
-</dict>
-</plist>
-PLIST
+python3 "$ROOT_DIR/scripts/generate_info_plist.py" \
+  --output "$CONTENTS/Info.plist" \
+  --version "${RELEASE_VERSION:-0.0.0}" --build "${BUILD_NUMBER:-1}"
 
 echo "==> Ad-hoc code signing..."
 codesign --force --deep --sign - "$APP_BUNDLE"

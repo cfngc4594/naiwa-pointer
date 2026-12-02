@@ -18,23 +18,61 @@
 | Variable | `APPLE_TEAM_ID` | Apple Developer 团队的 10 位 Team ID |
 | Variable | `APPLE_SIGNING_IDENTITY` | Developer ID Application 证书的 40 位 SHA-1 指纹 |
 
-签名私钥和密码仅存储于 Secrets，不应提交至版本控制。仓库中的 Developer ID G2 中间证书来自 [Apple PKI](https://www.apple.com/certificateauthority/)，属于公开证书，不包含签名私钥。同名仓库级或环境级配置可能覆盖组织级配置，应保持其值一致或删除重复配置。
-
-签名任务使用 `macos-signing` 环境。需要人工审批时，可在仓库的 **Settings → Environments** 中配置该环境的审核人和允许发布的分支。环境审批仅约束引用该环境的任务；组织级 Secrets 仍可被获授权仓库中的其他工作流引用。
+签名任务使用 `macos-signing` 环境。若配置部署来源限制，需分别允许 `main` 分支和 `v*` 标签；是否启用审核人由环境设置决定。
 
 发布任务使用 GitHub 自动提供的 `GITHUB_TOKEN`，并单独申请 `contents: write` 权限。构建和签名任务的仓库访问权限为只读。
 
 ## 发布流程
 
-工作流仅接受从 `main` 分支发起的手动运行：
+工作流支持版本标签自动发布，并保留手动入口。首次使用前，需将工作流合并至 `main`，并确认 **Check release tooling** 检查通过。
 
-1. 确认 **Check release tooling** 检查通过。
-2. 进入 **Actions → Release macOS DMG → Run workflow**，选择 `main` 分支。
+| 触发方式 | 行为 |
+| --- | --- |
+| 推送新建的 `vX.Y.Z` 标签 | 使用标签中的版本号自动构建、签名、公证和发布 |
+| 从 `main` 手动运行，开启 `sign_and_publish` | 构建、签名、公证和发布 |
+| 从 `main` 手动运行，关闭 `sign_and_publish` | 仅生成未签名构建产物 |
+| 普通分支推送、合并 PR、修改或删除已有标签 | 不触发自动发布 |
+
+### 标签发布
+
+1. 确认待发布代码已合并至 `main`，且检查通过。
+2. 将本地 `main` 更新至待发布提交，并确认该提交包含自动发布工作流。
+3. 创建并推送版本标签，例如发布 `1.0.1`：
+
+   ```bash
+   git switch main
+   git pull --ff-only
+   git tag -a v1.0.1 -m "Release v1.0.1"
+   git push origin v1.0.1
+   ```
+
+4. 在 **Actions → Release macOS DMG** 查看运行结果；成功后从本仓库 GitHub Releases 下载发布文件。
+
+轻量标签和附注标签均受支持。发布版本仅从标签读取，例如 `v1.0.1` 对应 `1.0.1`，无需修改源码中的版本常量。目前只接受三段数字版本，不接受预发布后缀。标签必须指向 `main` 历史中的提交；未合并提交、无效版本、已存在同版本 Release 或标签指向改变时停止发布。更新或删除已有标签不会启动新的发布，失败恢复应使用原运行的重试入口。
+
+### 手动发布
+
+1. 进入 **Actions → Release macOS DMG → Run workflow**，选择 `main` 分支。
+2. 在 `version` 中填写版本号，例如 `1.0.1`，不含 `v` 前缀。
 3. 启用 `sign_and_publish` 以签名并发布；关闭此选项时仅生成未签名构建产物。
-4. 在运行摘要中核对源码提交、版本号及未签名压缩包的 SHA-256。如已配置环境审批，审核并批准 `macos-signing` 部署。
-5. 运行成功后，在本仓库的 GitHub Releases 下载发布文件。
+4. 在运行摘要中核对源码提交、版本号及未签名压缩包的 SHA-256。
+5. 运行成功后，从本仓库 GitHub Releases 下载发布文件。
 
-每次运行固定使用触发时的完整提交 SHA。版本号从该提交 `scripts/build_app.sh` 中的 `CFBundleShortVersionString` 读取，不自动递增。同版本 Release 或标签已存在时，工作流停止；发布新版本前需更新源码中的版本号。
+每次运行固定使用事件对应的完整源码提交，附注标签对象会解析为其指向的提交。标签发布使用标签中的版本号，手动运行使用 `version` 输入，不自动递增。手动入口保留重复标签检查：已有同版本标签时，应使用对应标签运行的重试入口，或更新版本号后发起新发布。
+
+手动发布由 `GITHUB_TOKEN` 创建的标签不会再次触发自动发布，无需额外 PAT。
+
+### 应用版本元数据
+
+构建脚本通过 `scripts/generate_info_plist.py` 生成 `Info.plist`：`CFBundleShortVersionString` 使用已解析的发布版本，`CFBundleVersion` 使用 Actions 运行编号。归档阶段只校验元数据，不改写版本号。生成文件位于已忽略的 `build/` 目录，不提交至版本控制。
+
+本地构建未指定版本时使用开发版本 `0.0.0`、构建编号 `1`。需要自定义时可设置 `RELEASE_VERSION` 和 `BUILD_NUMBER`：
+
+```bash
+RELEASE_VERSION=1.0.1 BUILD_NUMBER=1 ./scripts/build_app.sh
+```
+
+### 发布产物
 
 | 发布文件 | 内容 |
 | --- | --- |
@@ -111,7 +149,7 @@ xcrun notarytool log "$SUBMISSION_ID" \
 
 ```bash
 python3 -m unittest discover -s tests/release -v
-shellcheck scripts/ci/*.sh
+shellcheck scripts/build_app.sh scripts/ci/*.sh
 actionlint .github/workflows/*.yml
 npx --yes markdownlint-cli2@0.24.2
 git diff --check

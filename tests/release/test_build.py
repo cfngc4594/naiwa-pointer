@@ -23,7 +23,8 @@ class BuildSummaryTests(unittest.TestCase):
             (app / 'Contents/Resources/AppIcon.icns').write_bytes(b'icon')
             (app / 'Contents/Resources/Cursors/arrow.png').write_bytes(b'cursor')
             info = {'CFBundleIdentifier': 'com.naiwa.pointer', 'CFBundleExecutable': 'NaiwaPointer',
-                    'CFBundlePackageType': 'APPL', 'LSMinimumSystemVersion': '14.0'}
+                    'CFBundlePackageType': 'APPL', 'LSMinimumSystemVersion': '14.0',
+                    'CFBundleShortVersionString': '1.2.3', 'CFBundleVersion': '7'}
             with open(app / 'Contents/Info.plist', 'wb') as stream:
                 plistlib.dump(info, stream)
             (source / 'scripts').mkdir()

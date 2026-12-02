@@ -85,15 +85,6 @@ def validate_tree(app, version, build):
 def prepare(source, output, sha, version, build):
     validate_inputs(sha, version, build)
     app = source / "build" / APP
-    require(not app.is_symlink(), "App must not be a symlink")
-    plist = app / "Contents/Info.plist"
-    require(not plist.is_symlink(), "Info.plist must not be a symlink")
-    with open(plist, "rb") as stream:
-        info = plistlib.load(stream)
-    info.update(CFBundleShortVersionString=version, CFBundleVersion=build)
-    with open(plist, "wb") as stream:
-        plistlib.dump(info, stream)
-    # The caller removes the upstream ad-hoc signature before this check.
     validate_tree(app, version, build)
     output.mkdir(parents=True, exist_ok=True)
     archive = output / "unsigned.zip"

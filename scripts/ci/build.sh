@@ -34,6 +34,5 @@ if [[ -n "${GITHUB_STEP_SUMMARY:-}" ]]; then
     echo "- 源码： https://github.com/massbug/naiwa-pointer/commit/$SOURCE_SHA"
     echo "- 版本： ${RELEASE_VERSION}；build： ${BUILD_NUMBER}；架构：arm64"
     echo "- 未签名压缩包 SHA-256： $(shasum -a 256 "$OUTPUT_DIR/unsigned.zip" | awk '{print $1}')"
-    echo '- 正式发布前，请核对该提交与本次构建结果，如已配置环境审批，再批准 macos-signing 部署。'
   } >> "$GITHUB_STEP_SUMMARY"
 fi
