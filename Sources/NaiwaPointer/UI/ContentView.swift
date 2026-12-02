@@ -45,13 +45,9 @@ struct ContentView: View {
             )
             .ignoresSafeArea()
 
-            if manager.hasAnyAnimatedGradient {
-                TimelineView(.periodic(from: .now, by: 1.0 / 8.0)) { context in
-                    let frame = Int(context.date.timeIntervalSinceReferenceDate * 8.0) % 16
-                    mainSplitContent(animFrame: frame)
-                }
-            } else {
-                mainSplitContent(animFrame: 0)
+            TimelineView(.periodic(from: .now, by: 1.0 / 12.0)) { context in
+                let frame = Int(context.date.timeIntervalSinceReferenceDate * 12.0) % 16
+                mainSplitContent(animFrame: frame)
             }
 
             // Crafted pill toggle flush with macOS traffic lights

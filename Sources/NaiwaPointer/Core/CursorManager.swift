@@ -218,30 +218,46 @@ final class CursorManager: ObservableObject {
 
     func previewImage(for slot: CursorSlotID, frameIndex: Int) -> NSImage? {
         let preset = effectiveColor(for: slot)
-        guard preset.isAnimatedGradient else {
-            return image(for: slot)
-        }
         let frameCount = 16
         let idx = ((frameIndex % frameCount) + frameCount) % frameCount
 
+        // Always animate Wait's spinning rainbow beachball in UI previews (plus flowing body if gradient preset)
         if slot == .wait {
             if let cached = waitFlowPreviewCache[preset], idx < cached.count {
                 return cached[idx]
             }
             if let back = CursorSlotID.loadBundledImage(named: "naiwa_wait_back"),
                let wheel = CursorSlotID.loadBundledImage(named: "naiwa_wait_wheel"),
-               let hands = CursorSlotID.loadBundledImage(named: "naiwa_wait_hands"),
-               let rBacks = NaiwaColorizer.shared.previewFrames(for: back, cacheKey: "wait_back", preset: preset, frameCount: frameCount),
-               let rHands = NaiwaColorizer.shared.previewFrames(for: hands, cacheKey: "wait_hands", preset: preset, frameCount: frameCount) {
-                let count = min(rBacks.count, rHands.count)
+               let hands = CursorSlotID.loadBundledImage(named: "naiwa_wait_hands") {
                 var composed: [NSImage] = []
-                composed.reserveCapacity(count)
-                for i in 0..<count {
-                    composed.append(composeWaitPreview(back: rBacks[i], wheel: wheel, hands: rHands[i], canvasSize: 128))
+                composed.reserveCapacity(frameCount)
+
+                if preset.isAnimatedGradient,
+                   let rBacks = NaiwaColorizer.shared.previewFrames(for: back, cacheKey: "wait_back", preset: preset, frameCount: frameCount),
+                   let rHands = NaiwaColorizer.shared.previewFrames(for: hands, cacheKey: "wait_hands", preset: preset, frameCount: frameCount) {
+                    let count = min(rBacks.count, rHands.count)
+                    for i in 0..<count {
+                        let angle = -CGFloat(i) / CGFloat(count) * 2.0 * .pi
+                        composed.append(composeWaitPreview(back: rBacks[i], wheel: wheel, hands: rHands[i], canvasSize: 128, wheelAngleRadians: angle))
+                    }
+                } else {
+                    let rBack = NaiwaColorizer.shared.recolor(image: back, cacheKey: "wait_back", preset: preset)
+                    let rHands = NaiwaColorizer.shared.recolor(image: hands, cacheKey: "wait_hands", preset: preset)
+                    for i in 0..<frameCount {
+                        let angle = -CGFloat(i) / CGFloat(frameCount) * 2.0 * .pi
+                        composed.append(composeWaitPreview(back: rBack, wheel: wheel, hands: rHands, canvasSize: 128, wheelAngleRadians: angle))
+                    }
                 }
-                waitFlowPreviewCache[preset] = composed
-                return idx < composed.count ? composed[idx] : composed.first
+
+                if !composed.isEmpty {
+                    waitFlowPreviewCache[preset] = composed
+                    return idx < composed.count ? composed[idx] : composed.first
+                }
             }
+            return image(for: slot)
+        }
+
+        guard preset.isAnimatedGradient else {
             return image(for: slot)
         }
 
@@ -253,7 +269,13 @@ final class CursorManager: ObservableObject {
         return frames[idx % frames.count]
     }
 
-    private func composeWaitPreview(back: NSImage, wheel: NSImage, hands: NSImage, canvasSize: CGFloat = 256) -> NSImage {
+    private func composeWaitPreview(
+        back: NSImage,
+        wheel: NSImage,
+        hands: NSImage,
+        canvasSize: CGFloat = 256,
+        wheelAngleRadians: CGFloat = 0
+    ) -> NSImage {
         let size = NSSize(width: canvasSize, height: canvasSize)
         let out = NSImage(size: size)
         out.lockFocus()
@@ -263,7 +285,16 @@ final class CursorManager: ObservableObject {
         let wyTop = 0.2471 * size.height
         let ww = 0.4336 * size.width
         let wh = 0.4336 * size.height
-        wheel.draw(in: NSRect(x: wx, y: size.height - wyTop - wh, width: ww, height: wh))
+        let wyBottom = size.height - wyTop - wh
+        if wheelAngleRadians != 0, let ctx = NSGraphicsContext.current?.cgContext {
+            ctx.saveGState()
+            ctx.translateBy(x: wx + ww / 2, y: wyBottom + wh / 2)
+            ctx.rotate(by: wheelAngleRadians)
+            wheel.draw(in: NSRect(x: -ww / 2, y: -wh / 2, width: ww, height: wh))
+            ctx.restoreGState()
+        } else {
+            wheel.draw(in: NSRect(x: wx, y: wyBottom, width: ww, height: wh))
+        }
         hands.draw(in: rect)
         out.unlockFocus()
         return out
