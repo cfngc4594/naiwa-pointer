@@ -68,7 +68,7 @@ struct ContentView: View {
                 .padding(.trailing, 14)
                 .ignoresSafeArea(.container, edges: .top)
         }
-        .frame(width: 760, height: 536)
+        .frame(width: 760, height: 514)
     }
 
     // MARK: - Top-Right 2-Segment Mode Switcher
