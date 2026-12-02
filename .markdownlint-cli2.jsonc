@@ -1,0 +1,7 @@
+{
+  "globs": ["docs/releasing.md"],
+  "config": {
+    "MD013": false,
+    "MD060": false
+  }
+}

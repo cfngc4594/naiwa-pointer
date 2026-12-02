@@ -1,0 +1,40 @@
+name: Check release tooling
+
+on:
+  push:
+    branches: [main, 'actions/**']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check shell syntax and common mistakes
+        run: |
+          for script in scripts/ci/*.sh; do bash -n "$script"; done
+          shellcheck scripts/ci/*.sh
+      - name: Check input, archive and publication safety
+        run: python3 -m unittest discover -s tests/release -v
+      - name: Check Markdown documentation
+        run: npx --yes markdownlint-cli2@0.24.2
+      - name: Validate GitHub Actions workflows
+        run: go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12 -color .github/workflows/*.yml
+
+  macos-summary:
+    name: Check build summary on macOS Bash
+    runs-on: macos-15
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Exercise GitHub summary output with system Bash and UTF-8 locale
+        run: python3 -m unittest discover -s tests/release -p test_build.py -v
