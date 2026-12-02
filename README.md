@@ -76,6 +76,24 @@
         <sub>斜向缩放 ↙ · 靛蓝</sub>
       </td>
     </tr>
+    <tr>
+      <td align="center" width="150">
+        <img src="docs/flow_sunset_arrow.gif" width="104" alt="Sunset Flow Arrow" /><br />
+        <sub>默认箭头 · 落日流光</sub>
+      </td>
+      <td align="center" width="150">
+        <img src="docs/flow_aurora_ibeam.gif" width="104" alt="Aurora Flow I-Beam" /><br />
+        <sub>文本输入 · 极光流光</sub>
+      </td>
+      <td align="center" width="150">
+        <img src="docs/flow_candy_pointing.gif" width="104" alt="Candy Flow Pointing" /><br />
+        <sub>链接手指 · 糖果流光</sub>
+      </td>
+      <td align="center" width="150">
+        <img src="docs/flow_rainbow_wait.gif" width="104" alt="Rainbow Flow Wait" /><br />
+        <sub>彩虹加载 · 彩虹流光</sub>
+      </td>
+    </tr>
   </table>
 </div>
 
