@@ -105,6 +105,12 @@ STAGING="$SIGN_TEMP/dmg-root"
 mkdir "$STAGING"
 ditto "$APP_PATH" "$STAGING/NaiwaPointer.app"
 ln -s /Applications "$STAGING/Applications"
+mkdir -p "$STAGING/.background"
+cp "$TOOLS_DIR/../dmg_background.png" "$STAGING/.background/background.png"
+cp "$TOOLS_DIR/../dmg_ds_store" "$STAGING/.DS_Store"
+if [[ -f "$APP_PATH/Contents/Resources/AppIcon.icns" ]]; then
+  cp "$APP_PATH/Contents/Resources/AppIcon.icns" "$STAGING/.VolumeIcon.icns"
+fi
 mkdir -p "$OUTPUT_DIR"
 DMG="$OUTPUT_DIR/NaiwaPointer-${RELEASE_VERSION}-arm64.dmg"
 hdiutil create -volname 'Naiwa Pointer' -srcfolder "$STAGING" \
