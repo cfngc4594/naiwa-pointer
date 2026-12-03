@@ -2,10 +2,6 @@
 
 把 macOS 光标换成奶蛙。
 
-[![Latest Release](https://img.shields.io/github/v/release/massbug/naiwa-pointer?label=Download&color=F5C242&style=flat-square)](https://github.com/massbug/naiwa-pointer/releases/latest)
-![macOS 14+](https://img.shields.io/badge/macOS-14%2B%20(Apple%20Silicon)-black?style=flat-square)
-![Notarized](https://img.shields.io/badge/Apple-Signed%20%26%20Notarized-34C759?style=flat-square)
-
 <div align="center">
   <table align="center">
     <tr>
@@ -113,15 +109,9 @@
   <img src="docs/hotspots.png" width="720" alt="Cursor Hotspots Calibration" />
 </p>
 
-## 下载安装
+## 安装
 
-支持 **macOS 14+（Apple Silicon，已适配 macOS 26 Tahoe）**，安装包已通过 **Apple Developer ID 签名与公证**，可直接双击安装：
-
-1. 前往 [**GitHub Releases**](https://github.com/massbug/naiwa-pointer/releases/latest) 下载最新版 `NaiwaPointer-*-arm64.dmg`。
-2. 双击打开 DMG，将 `NaiwaPointer` 拖入 `Applications` 文件夹。
-3. 打开 **NaiwaPointer** 即可自动切换为奶蛙光标；随时可在主窗口右上角或顶部菜单栏一键切回「系统默认」。
-
-> 若已自定义系统指针颜色，请先在「系统设置 → 辅助功能 → 显示 → 指针」中选择「还原颜色」，再启用应用。
+前往 [Releases](https://github.com/massbug/naiwa-pointer/releases/latest) 下载 `.dmg` 安装（支持 macOS 14+，Apple Silicon，已签名公证）。
 
 ## 从源码构建
 
@@ -130,4 +120,4 @@
 open build/NaiwaPointer.app
 ```
 
-如需本地打包 DMG，可运行 `./scripts/build_dmg.sh`。完整的 Developer ID 签名、公证和 GitHub Releases 发布流程见[构建与发布](docs/releasing.md)。
+发布流程见[构建与发布](docs/releasing.md)。
