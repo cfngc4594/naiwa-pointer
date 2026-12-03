@@ -1,0 +1,214 @@
+<Window x:Class="NaiwaPointer.Windows.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="奶蛙光标 · Naiwa Pointer" Icon="NaiwaPointer.ico"
+        Width="790" Height="555" MinWidth="680" MinHeight="515"
+        WindowStartupLocation="CenterScreen" Language="zh-CN"
+        FontFamily="Segoe UI, Microsoft YaHei UI" FontSize="13"
+        Background="{DynamicResource WindowBrush}" Foreground="{DynamicResource TextBrush}"
+        UseLayoutRounding="True" SnapsToDevicePixels="True"
+        RenderOptions.BitmapScalingMode="HighQuality">
+    <Window.Resources>
+        <Style x:Key="Segment" TargetType="RadioButton">
+            <Setter Property="Foreground" Value="{DynamicResource MutedBrush}" />
+            <Setter Property="Padding" Value="12,5" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Border x:Name="SegmentSurface" Background="Transparent" CornerRadius="13"
+                                BorderBrush="Transparent" BorderThickness="1" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter RecognizesAccessKey="True" HorizontalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="SegmentSurface" Property="Background" Value="{DynamicResource HoverBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="SegmentSurface" Property="Background" Value="{DynamicResource SelectedBrush}" />
+                                <Setter TargetName="SegmentSurface" Property="BorderBrush" Value="{DynamicResource StrokeBrush}" />
+                                <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+                                <Setter Property="FontWeight" Value="SemiBold" />
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="SegmentSurface" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="GalleryTile" TargetType="RadioButton">
+            <Setter Property="Margin" Value="4" />
+            <Setter Property="MinHeight" Value="85" />
+            <Setter Property="Foreground" Value="{DynamicResource MutedBrush}" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Border x:Name="TileSurface" Background="Transparent" BorderBrush="Transparent"
+                                BorderThickness="1" CornerRadius="14" Padding="5,3">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="TileSurface" Property="Background" Value="{DynamicResource HoverBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="TileSurface" Property="Background" Value="{DynamicResource SelectedBrush}" />
+                                <Setter TargetName="TileSurface" Property="BorderBrush" Value="{DynamicResource SelectionStrokeBrush}" />
+                                <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+                                <Setter Property="FontWeight" Value="SemiBold" />
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="TileSurface" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="Swatch" TargetType="RadioButton">
+            <Setter Property="Height" Value="32" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Grid Background="Transparent">
+                            <Ellipse x:Name="Ring" Width="27" Height="27" Stroke="Transparent" StrokeThickness="1.5" />
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Ring" Property="Fill" Value="{DynamicResource HoverBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Ring" Property="Stroke" Value="{DynamicResource TextBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Ring" Property="Stroke" Value="{DynamicResource AccentBrush}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="TextLink" TargetType="Button">
+            <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+            <Setter Property="HorizontalAlignment" Value="Left" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border Background="Transparent" Padding="1,2">
+                            <TextBlock x:Name="Label" Text="{TemplateBinding Content}"
+                                       Foreground="{TemplateBinding Foreground}" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Label" Property="TextDecorations" Value="Underline" />
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Label" Property="TextDecorations" Value="Underline" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+    <DockPanel Margin="16,10,16,12">
+        <Border DockPanel.Dock="Top" HorizontalAlignment="Right" Margin="0,0,4,9" Padding="2"
+                Background="{DynamicResource TrackBrush}" BorderBrush="{DynamicResource StrokeBrush}"
+                BorderThickness="1" CornerRadius="16">
+            <StackPanel Orientation="Horizontal">
+                <RadioButton x:Name="SystemMode" Style="{StaticResource Segment}"
+                             GroupName="CursorMode" Content="系统默认" Checked="ModeChanged" />
+                <RadioButton x:Name="NaiwaMode" Style="{StaticResource Segment}" GroupName="CursorMode"
+                             Content="奶蛙光标" IsChecked="True" Checked="ModeChanged" />
+            </StackPanel>
+        </Border>
+
+        <DockPanel DockPanel.Dock="Bottom" Margin="2,8,4,0" MinHeight="19" LastChildFill="True">
+            <Button x:Name="RetryButton" DockPanel.Dock="Right" Content="重试" Style="{StaticResource TextLink}"
+                    Visibility="Collapsed" Click="RetrySystemUpdate" />
+            <TextBlock x:Name="StatusText" VerticalAlignment="Center" FontSize="12"
+                       TextTrimming="CharacterEllipsis" Foreground="{DynamicResource MutedBrush}"
+                       AutomationProperties.LiveSetting="Polite" />
+        </DockPanel>
+
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="232" />
+                <ColumnDefinition Width="12" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <Border Grid.Column="0" Margin="0,4" Padding="15" CornerRadius="16" BorderThickness="1"
+                    Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource StrokeBrush}">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <StackPanel Orientation="Horizontal" Grid.Row="0">
+                        <Border x:Name="SelectedPreviewTile" Width="54" Height="54" CornerRadius="12"
+                                Background="{DynamicResource TrackBrush}">
+                            <Image x:Name="SelectedPreview" Width="45" Height="45" />
+                        </Border>
+                        <StackPanel VerticalAlignment="Center" Margin="11,0,0,0">
+                            <TextBlock x:Name="SelectedTitle" FontSize="15" FontWeight="SemiBold" />
+                            <TextBlock x:Name="SelectedColor" Margin="0,3,0,0" FontSize="12"
+                                       Foreground="{DynamicResource MutedBrush}" />
+                        </StackPanel>
+                    </StackPanel>
+
+                    <Border Grid.Row="1" Height="1" Margin="0,16,0,12" Background="{DynamicResource StrokeBrush}" />
+
+                    <StackPanel Grid.Row="2">
+                        <DockPanel Margin="0,0,0,9" LastChildFill="True">
+                            <Border DockPanel.Dock="Right" CornerRadius="13" Padding="2"
+                                    Background="{DynamicResource TrackBrush}">
+                                <StackPanel Orientation="Horizontal">
+                                    <RadioButton x:Name="AllScope" Style="{StaticResource Segment}" Padding="7,3"
+                                                 FontSize="11" GroupName="ColorScope" Content="全部" IsChecked="True"
+                                                 Checked="ScopeChanged" />
+                                    <RadioButton x:Name="SingleScope" Style="{StaticResource Segment}" Padding="7,3"
+                                                 FontSize="11" GroupName="ColorScope" Content="仅当前"
+                                                 Checked="ScopeChanged" />
+                                </StackPanel>
+                            </Border>
+                            <TextBlock Text="配色" VerticalAlignment="Center" FontWeight="SemiBold"
+                                       Foreground="{DynamicResource MutedBrush}" />
+                        </DockPanel>
+                        <UniformGrid x:Name="SwatchGrid" Columns="4" Rows="5" />
+                        <Button x:Name="ResetOverride" Margin="0,5,0,0" Style="{StaticResource TextLink}"
+                                Visibility="Hidden" Click="ResetOverrides" />
+                    </StackPanel>
+
+                    <StackPanel Grid.Row="4" Margin="0,7,0,0">
+                        <Border Height="1" Margin="0,0,0,13" Background="{DynamicResource StrokeBrush}" />
+                        <DockPanel Margin="0,0,0,7" LastChildFill="True">
+                            <TextBlock x:Name="SizeValue" DockPanel.Dock="Right" FontFamily="Consolas"
+                                       Foreground="{DynamicResource MutedBrush}" />
+                            <TextBlock Text="尺寸" FontWeight="SemiBold" Foreground="{DynamicResource MutedBrush}" />
+                        </DockPanel>
+                        <Slider x:Name="SizeSlider" Minimum="32" Maximum="96" Value="54" SmallChange="1" LargeChange="8"
+                                IsMoveToPointEnabled="True" ValueChanged="CursorSizeSliderChanged"
+                                AutomationProperties.Name="光标尺寸（像素）" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <UniformGrid x:Name="Gallery" Grid.Column="2" Columns="4" Rows="4"
+                         KeyboardNavigation.DirectionalNavigation="Cycle" />
+        </Grid>
+    </DockPanel>
+</Window>
