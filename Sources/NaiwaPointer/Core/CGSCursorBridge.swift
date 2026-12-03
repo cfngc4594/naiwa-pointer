@@ -84,41 +84,41 @@ final class CGSCursorBridge {
     }
 
     /// Statelessly restore a cursor to its macOS default without ever reading or caching the current cursor.
-    /// `com.apple.cursor.*` slots are removed so macOS reloads factory assets directly;
-    /// protected `com.apple.coregraphics.*` slots are overwritten with crisp built-in HiDPI native vectors.
+    /// Overwrites `com.apple.cursor.*` directly from Apple's own HIServices factory `cursor.pdf` assets
+    /// (bumping WindowServer's global seed so already-open Chromium/Electron windows refresh immediately),
+    /// and overwrites protected `com.apple.coregraphics.*` slots with crisp built-in HiDPI native vectors.
     @discardableResult
     func restoreToMacOSDefault(cursorName: String) -> Bool {
         guard let mainCID, let registerCursor else { return false }
         let cid = mainCID()
 
-        if let removeCursor {
-            let removeErr = cursorName.withCString { removeCursor(cid, $0, true) }
-            if removeErr == 0 {
-                return true
+        if let native = Self.nativeDefaultCursor(for: cursorName) {
+            let images = native.images as CFArray
+            let bounds = CGRect(origin: .zero, size: native.size)
+            var seed: Int32 = 0
+            let err = cursorName.withCString {
+                registerCursor(
+                    cid,
+                    $0,
+                    true,
+                    false,
+                    native.frameCount,
+                    images,
+                    native.size,
+                    native.hotSpot,
+                    native.frameDuration,
+                    &seed,
+                    bounds,
+                    0
+                )
             }
+            return err == 0
         }
 
-        guard let native = Self.nativeDefaultCursor(for: cursorName) else { return false }
-        let images = native.images as CFArray
-        let bounds = CGRect(origin: .zero, size: native.size)
-        var seed: Int32 = 0
-        let err = cursorName.withCString {
-            registerCursor(
-                cid,
-                $0,
-                true,
-                false,
-                native.frameCount,
-                images,
-                native.size,
-                native.hotSpot,
-                native.frameDuration,
-                &seed,
-                bounds,
-                0
-            )
+        if let removeCursor {
+            return cursorName.withCString { removeCursor(cid, $0, true) } == 0
         }
-        return err == 0
+        return false
     }
 
     private struct NativeDefaultSpec {
@@ -129,7 +129,41 @@ final class CGSCursorBridge {
         let images: [CGImage]
     }
 
+    private static let hiServicesCursorFolders: [String: String] = [
+        "com.apple.cursor.13": "pointinghand",
+        "com.apple.cursor.12": "openhand",
+        "com.apple.cursor.11": "closedhand",
+        "com.apple.cursor.3": "notallowed",
+        "com.apple.cursor.5": "copy",
+        "com.apple.cursor.2": "makealias",
+        "com.apple.cursor.20": "cross",
+        "com.apple.cursor.42": "zoomin",
+        "com.apple.cursor.43": "zoomout",
+        "com.apple.cursor.17": "resizeleftright",
+        "com.apple.cursor.18": "resizeleftright",
+        "com.apple.cursor.19": "resizeleftright",
+        "com.apple.cursor.27": "resizeleftright",
+        "com.apple.cursor.28": "resizeleftright",
+        "com.apple.cursor.38": "resizeleftright",
+        "com.apple.cursor.21": "resizeupdown",
+        "com.apple.cursor.22": "resizeupdown",
+        "com.apple.cursor.23": "resizeupdown",
+        "com.apple.cursor.31": "resizeupdown",
+        "com.apple.cursor.32": "resizeupdown",
+        "com.apple.cursor.36": "resizeupdown",
+        "com.apple.cursor.33": "resizenorthwestsoutheast",
+        "com.apple.cursor.34": "resizenorthwestsoutheast",
+        "com.apple.cursor.35": "resizenorthwestsoutheast",
+        "com.apple.cursor.29": "resizenortheastsouthwest",
+        "com.apple.cursor.30": "resizenortheastsouthwest",
+        "com.apple.cursor.37": "resizenortheastsouthwest"
+    ]
+
     private static func nativeDefaultCursor(for cursorName: String) -> NativeDefaultSpec? {
+        if let folder = hiServicesCursorFolders[cursorName],
+           let spec = loadHIServicesFactoryPDF(folder: folder) {
+            return spec
+        }
         switch cursorName {
         case "com.apple.coregraphics.Arrow", "com.apple.coregraphics.ArrowS":
             let size = CGSize(width: 24, height: 24)
@@ -150,6 +184,43 @@ final class CGSCursorBridge {
         default:
             return nil
         }
+    }
+
+    private static func loadHIServicesFactoryPDF(folder: String) -> NativeDefaultSpec? {
+        let baseDir = "/System/Library/Frameworks/ApplicationServices.framework/Versions/A/Frameworks/HIServices.framework/Versions/A/Resources/cursors/\(folder)"
+        let pdfURL = URL(fileURLWithPath: "\(baseDir)/cursor.pdf")
+        let plistURL = URL(fileURLWithPath: "\(baseDir)/info.plist")
+        guard let pdf = CGPDFDocument(pdfURL as CFURL),
+              let page = pdf.page(at: 1) else {
+            return nil
+        }
+
+        let box = page.getBoxRect(.mediaBox)
+        let ptSize = CGSize(width: max(1, box.width.rounded()), height: max(1, box.height.rounded()))
+        var hotX = Double(ptSize.width / 2)
+        var hotY = Double(ptSize.height / 2)
+        if let plistData = try? Data(contentsOf: plistURL),
+           let plist = try? PropertyListSerialization.propertyList(from: plistData, format: nil) as? [String: Any] {
+            if let hx = plist["hotx"] as? Double { hotX = hx }
+            if let hy = plist["hoty"] as? Double { hotY = hy }
+        }
+
+        guard let cs = CGColorSpace(name: CGColorSpace.sRGB) else { return nil }
+        var imgs: [CGImage] = []
+        for scale in [1.0, 2.0, 3.0, 4.0] as [CGFloat] {
+            let pw = max(1, Int((ptSize.width * scale).rounded()))
+            let ph = max(1, Int((ptSize.height * scale).rounded()))
+            if let ctx = CGContext(
+                data: nil, width: pw, height: ph, bitsPerComponent: 8, bytesPerRow: 0,
+                space: cs, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+            ) {
+                ctx.scaleBy(x: scale, y: scale)
+                ctx.drawPDFPage(page)
+                if let img = ctx.makeImage() { imgs.append(img) }
+            }
+        }
+        guard !imgs.isEmpty else { return nil }
+        return NativeDefaultSpec(size: ptSize, hotSpot: CGPoint(x: hotX, y: hotY), frameCount: 1, frameDuration: 0, images: imgs)
     }
 
     private static func renderNativeArrow(pointSize: CGSize, scale: CGFloat) -> CGImage? {
