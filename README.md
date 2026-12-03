@@ -111,7 +111,7 @@
 
 ## 安装
 
-前往 [Releases](https://github.com/massbug/naiwa-pointer/releases/latest) 下载 `.dmg` 安装（支持 macOS 14+，Apple Silicon，已签名公证）。
+点击[此处](https://github.com/massbug/naiwa-pointer/releases/latest)下载安装。
 
 ## 从源码构建
 
