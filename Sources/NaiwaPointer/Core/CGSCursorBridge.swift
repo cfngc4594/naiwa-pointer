@@ -9,6 +9,8 @@ final class CGSCursorBridge {
     static let shared = CGSCursorBridge()
 
     private typealias MainCIDFn = @convention(c) () -> Int32
+    // The C convention places frameDuration in d4 on arm64 and xmm4 on x86_64.
+    // CGSRegisterCursorWithImages ends with the 32-bit seed out parameter.
     private typealias RegisterCursorFn = @convention(c) (
         Int32,
         UnsafePointer<CChar>,
@@ -18,10 +20,8 @@ final class CGSCursorBridge {
         CFArray,
         CGSize,
         CGPoint,
-        Double,                         // frameDuration (in FP register d4 on arm64!)
-        UnsafeMutablePointer<Int32>,    // seed
-        CGRect,                         // bounds
-        Int                             // repeatCount
+        Double,                         // frameDuration
+        UnsafeMutablePointer<Int32>     // seed
     ) -> Int32
     private typealias RemoveCursorFn = @convention(c) (
         Int32,
@@ -94,7 +94,6 @@ final class CGSCursorBridge {
 
         if let native = Self.nativeDefaultCursor(for: cursorName) {
             let images = native.images as CFArray
-            let bounds = CGRect(origin: .zero, size: native.size)
             var seed: Int32 = 0
             let err = cursorName.withCString {
                 registerCursor(
@@ -107,9 +106,7 @@ final class CGSCursorBridge {
                     native.size,
                     native.hotSpot,
                     native.frameDuration,
-                    &seed,
-                    bounds,
-                    0
+                    &seed
                 )
             }
             return err == 0
@@ -364,7 +361,6 @@ final class CGSCursorBridge {
             x: (normalizedHotSpot.x * pointSize.width).rounded(),
             y: (normalizedHotSpot.y * pointSize.height).rounded()
         )
-        let bounds = CGRect(origin: .zero, size: pointSize)
         var allOK = true
 
         for cursorName in cursorNames {
@@ -380,9 +376,7 @@ final class CGSCursorBridge {
                     pointSize,
                     hotSpot,
                     frameDuration,
-                    &seed,
-                    bounds,
-                    0
+                    &seed
                 )
             }
             if err != 0 { allOK = false }

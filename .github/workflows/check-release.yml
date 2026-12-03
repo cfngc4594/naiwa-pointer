@@ -19,8 +19,8 @@ jobs:
           persist-credentials: false
       - name: Check shell syntax and common mistakes
         run: |
-          for script in scripts/build_app.sh scripts/ci/*.sh; do bash -n "$script"; done
-          shellcheck scripts/build_app.sh scripts/ci/*.sh
+          for script in scripts/build_app.sh scripts/build_dmg.sh scripts/ci/*.sh; do bash -n "$script"; done
+          shellcheck scripts/build_app.sh scripts/build_dmg.sh scripts/ci/*.sh
       - name: Check input, archive and publication safety
         run: python3 -m unittest discover -s tests/release -v
       - name: Check Markdown documentation

@@ -2,7 +2,7 @@
 
 本文档面向项目维护者，说明 GitHub Actions 的签名配置、发布流程和失败重试方式。
 
-工作流 `.github/workflows/release.yml` 构建 Apple Silicon（arm64）应用，支持 macOS 14 及以上版本。通过 Developer ID 签名、Apple 公证和完整性验证后，DMG 安装包发布至本仓库的 GitHub Releases。
+工作流 `.github/workflows/release.yml` 构建 Universal 应用，支持运行 macOS 14 及以上版本的 Apple Silicon（arm64）和 Intel（x86_64）Mac。通过 Developer ID 签名、Apple 公证和完整性验证后，同一个 DMG 安装包发布至本仓库的 GitHub Releases。
 
 ## 签名配置
 
@@ -66,19 +66,23 @@
 
 构建脚本通过 `scripts/generate_info_plist.py` 生成 `Info.plist`：`CFBundleShortVersionString` 使用已解析的发布版本，`CFBundleVersion` 使用 Actions 运行编号。归档阶段只校验元数据，不改写版本号。生成文件位于已忽略的 `build/` 目录，不提交至版本控制。
 
-本地构建未指定版本时使用开发版本 `0.0.0`、构建编号 `1`。需要自定义时可设置 `RELEASE_VERSION` 和 `BUILD_NUMBER`：
+本地构建的默认应用版本为 `0.0.0`，构建编号为 `1`。`scripts/build_app.sh` 分别编译 arm64 和 x86_64，用 `lipo` 合并并验证两个架构，再组装并签名应用。以下命令可指定版本，检查两个架构并在 Finder 会话中创建本地 DMG。
 
 ```bash
 RELEASE_VERSION=1.0.1 BUILD_NUMBER=1 ./scripts/build_app.sh
+lipo -archs build/NaiwaPointer.app/Contents/MacOS/NaiwaPointer
+./scripts/build_dmg.sh
 ```
+
+本地 DMG 默认写入 `build/NaiwaPointer-1.0.1-universal.dmg`，文件名的版本来自应用的 `Info.plist`。
 
 ### 发布产物
 
 | 发布文件 | 内容 |
 | --- | --- |
-| `NaiwaPointer-<version>-arm64.dmg` | 已签名、公证并附加公证票据的安装包 |
+| `NaiwaPointer-<version>-universal.dmg` | 已签名、公证并附加公证票据的 Universal 安装包 |
 | `SHA256SUMS.txt` | 安装包的 SHA-256 校验值 |
-| `release.json` | 源码提交、构建版本、签名身份及公证记录 |
+| `release.json` | 源码提交、构建版本、架构（`universal`）、签名身份及公证记录 |
 
 Release 标签使用 `v<version>`，标题使用 `Naiwa Pointer v<version>`。正文包含安装方法、SHA-256 校验命令、签名与公证说明、源码提交和构建记录，并使用 GitHub 自动生成的 Release Notes 补充更新内容。
 
@@ -97,7 +101,7 @@ prepare → build → sign → publish
 | `sign` | 校验构建产物，完成签名、DMG 公证和分发验证 | 是，仅签名步骤 |
 | `publish` | 校验最终产物并发布 Release | 否 |
 
-构建与签名任务使用独立的运行器。签名任务通过构建任务输出的产物 ID 下载未签名应用，并校验 SHA-256 和应用结构，不执行构建脚本。
+构建与签名任务使用独立的运行器。签名任务通过构建任务输出的产物 ID 下载未签名应用，在加载 Apple 凭据之前校验 SHA-256、应用结构和 arm64、x86_64 两个 Mach-O 切片。签名后会校验两个切片的签名。
 
 | 失败阶段 | 重试方式 | 复用的产物 |
 | --- | --- | --- |
@@ -149,7 +153,7 @@ xcrun notarytool log "$SUBMISSION_ID" \
 
 ```bash
 python3 -m unittest discover -s tests/release -v
-shellcheck scripts/build_app.sh scripts/ci/*.sh
+shellcheck scripts/build_app.sh scripts/build_dmg.sh scripts/ci/*.sh
 actionlint .github/workflows/*.yml
 npx --yes markdownlint-cli2@0.24.2
 git diff --check

@@ -66,24 +66,33 @@ base.save(out_preview, "PNG")
 base.save(out_icns, format="ICNS", sizes=[(16, 16), (32, 32), (64, 64), (128, 128), (256, 256), (512, 512), (1024, 1024)])
 PYEOF
 
-echo "==> Building Swift release binary..."
+echo "==> Building Universal Swift release binary..."
 cd "$ROOT_DIR"
 mkdir -p "$BUILD_DIR/bin"
 BIN_PATH="$BUILD_DIR/bin/$APP_NAME"
-SDK_PATH="$(xcrun --show-sdk-path)"
+SDK_PATH="$(xcrun --sdk macosx --show-sdk-path)"
+SLICE_DIR="$(mktemp -d "$BUILD_DIR/bin/slices.XXXXXX")"
+trap 'rm -rf "$SLICE_DIR"' EXIT
 
-swiftc -O -parse-as-library \
-    -target arm64-apple-macosx14.0 \
-    -sdk "$SDK_PATH" \
-    -module-cache-path /tmp/swift-module-cache \
-    -framework SwiftUI \
-    -framework AppKit \
-    -framework CoreGraphics \
-    -framework UniformTypeIdentifiers \
-    "$ROOT_DIR/Sources/NaiwaPointer/Core/"*.swift \
-    "$ROOT_DIR/Sources/NaiwaPointer/UI/"*.swift \
-    "$ROOT_DIR/Sources/NaiwaPointer/App/"*.swift \
-    -o "$BIN_PATH"
+for arch in arm64 x86_64; do
+    echo "==> Compiling $arch for macOS 14.0..."
+    swiftc -O -parse-as-library \
+        -target "$arch-apple-macosx14.0" \
+        -sdk "$SDK_PATH" \
+        -module-cache-path "$BUILD_DIR/swift-module-cache/$arch" \
+        -framework SwiftUI \
+        -framework AppKit \
+        -framework CoreGraphics \
+        -framework UniformTypeIdentifiers \
+        "$ROOT_DIR/Sources/NaiwaPointer/Core/"*.swift \
+        "$ROOT_DIR/Sources/NaiwaPointer/UI/"*.swift \
+        "$ROOT_DIR/Sources/NaiwaPointer/App/"*.swift \
+        -o "$SLICE_DIR/$arch"
+done
+lipo -create "$SLICE_DIR/arm64" "$SLICE_DIR/x86_64" -output "$SLICE_DIR/$APP_NAME"
+lipo "$SLICE_DIR/$APP_NAME" -verify_arch arm64 x86_64
+echo "==> Universal architectures: $(lipo -archs "$SLICE_DIR/$APP_NAME")"
+mv -f "$SLICE_DIR/$APP_NAME" "$BIN_PATH"
 
 echo "==> Assembling ${APP_NAME}.app bundle..."
 rm -rf "$APP_BUNDLE"
@@ -98,6 +107,7 @@ python3 "$ROOT_DIR/scripts/generate_info_plist.py" \
   --version "${RELEASE_VERSION:-0.0.0}" --build "${BUILD_NUMBER:-1}"
 
 echo "==> Ad-hoc code signing..."
-codesign --force --deep --sign - "$APP_BUNDLE"
+codesign --force --sign - "$APP_BUNDLE"
+codesign --verify --strict --all-architectures "$APP_BUNDLE"
 
 echo "==> Done! App bundle ready at: $APP_BUNDLE"

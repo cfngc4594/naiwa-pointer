@@ -11,7 +11,6 @@ TOOLS_DIR="$(cd "$(dirname "$0")" && pwd)"
 python3 "$TOOLS_DIR/release.py" validate \
   --sha "$SOURCE_SHA" --version "$RELEASE_VERSION" --build "$BUILD_NUMBER"
 test "$(git -C "$SOURCE_DIR" rev-parse HEAD)" = "$SOURCE_SHA"
-test "$(uname -m)" = arm64
 xcodebuild -version
 swiftc --version
 python3 --version
@@ -32,7 +31,7 @@ if [[ -n "${GITHUB_STEP_SUMMARY:-}" ]]; then
   {
     echo '## 构建产物'
     echo "- 源码： https://github.com/massbug/naiwa-pointer/commit/$SOURCE_SHA"
-    echo "- 版本： ${RELEASE_VERSION}；build： ${BUILD_NUMBER}；架构：arm64"
+    echo "- 版本： ${RELEASE_VERSION}；build： ${BUILD_NUMBER}；架构：universal（arm64 + x86_64）"
     echo "- 未签名压缩包 SHA-256： $(shasum -a 256 "$OUTPUT_DIR/unsigned.zip" | awk '{print $1}')"
   } >> "$GITHUB_STEP_SUMMARY"
 fi

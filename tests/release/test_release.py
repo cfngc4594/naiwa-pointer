@@ -13,6 +13,8 @@ import unittest
 import zipfile
 from unittest.mock import patch
 
+from macho_fixture import macho_slice, universal_macho
+
 ROOT = Path(__file__).resolve().parents[2]
 spec = importlib.util.spec_from_file_location('release', ROOT / 'scripts/ci/release.py')
 release = importlib.util.module_from_spec(spec)
@@ -74,7 +76,7 @@ class ReleaseTests(unittest.TestCase):
         app = self.root / 'source/build/NaiwaPointer.app'
         (app / 'Contents/MacOS').mkdir(parents=True)
         (app / 'Contents/Resources/Cursors').mkdir(parents=True)
-        (app / 'Contents/MacOS/NaiwaPointer').write_bytes(b'\xcf\xfa\xed\xfe\x0c\x00\x00\x01fixture')
+        (app / 'Contents/MacOS/NaiwaPointer').write_bytes(universal_macho())
         (app / 'Contents/Resources/AppIcon.icns').write_bytes(b'icon')
         (app / 'Contents/Resources/Cursors/arrow.png').write_bytes(b'cursor')
         info = {'CFBundleIdentifier': 'com.naiwa.pointer', 'CFBundleExecutable': 'NaiwaPointer',
@@ -116,13 +118,47 @@ class ReleaseTests(unittest.TestCase):
         archive = self.root / 'out/unsigned.zip'
         release.unpack(archive, self.root / 'unpacked', release.sha256(archive), '1.2.0', '7')
         app = self.root / 'unpacked/NaiwaPointer.app'
-        self.assertTrue(os.access(app / 'Contents/MacOS/NaiwaPointer', os.X_OK))
+        binary = app / 'Contents/MacOS/NaiwaPointer'
+        self.assertTrue(os.access(binary, os.X_OK))
+        self.assertEqual(binary.read_bytes(), universal_macho())
         with open(app / 'Contents/Info.plist', 'rb') as stream:
             info = plistlib.load(stream)
         self.assertEqual(info['CFBundleVersion'], '7')
         self.assertEqual(info['CFBundleShortVersionString'], '1.2.0')
         metadata = json.loads((self.root / 'out/build.json').read_text())
         self.assertEqual(metadata['source_sha'], SHA)
+        self.assertEqual(metadata['architecture'], 'universal')
+
+    def test_bundle_accepts_fat64_with_arm64_first(self):
+        app = self.app()
+        (app / 'Contents/MacOS/NaiwaPointer').write_bytes(universal_macho(('arm64', 'x86_64'), fat64=True))
+        release.validate_tree(app, '1.2.0', '7')
+
+    def test_bundle_requires_both_generic_architectures(self):
+        app = self.app()
+        binary = app / 'Contents/MacOS/NaiwaPointer'
+        for name, data in {
+            'thin arm64': macho_slice('arm64'),
+            'thin x86_64': macho_slice('x86_64'),
+            'one fat slice': universal_macho(('arm64',)),
+            'duplicate arm64': universal_macho(('arm64', 'arm64')),
+            'x86_64h instead of x86_64': universal_macho(('x86_64h', 'arm64')),
+        }.items():
+            with self.subTest(name=name):
+                binary.write_bytes(data)
+                with self.assertRaisesRegex(ValueError, 'arm64 and x86_64'):
+                    release.validate_tree(app, '1.2.0', '7')
+
+    def test_bundle_rejects_falsely_labeled_and_truncated_slices(self):
+        app = self.app()
+        binary = app / 'Contents/MacOS/NaiwaPointer'
+        data = universal_macho()
+        binary.write_bytes(data[:-len(macho_slice('arm64'))] + macho_slice('x86_64'))
+        with self.assertRaisesRegex(ValueError, 'slice header'):
+            release.validate_tree(app, '1.2.0', '7')
+        binary.write_bytes(data[:-1])
+        with self.assertRaisesRegex(ValueError, 'slice extent'):
+            release.validate_tree(app, '1.2.0', '7')
 
     def test_prepare_rejects_wrong_version_without_rewriting_the_bundle(self):
         app = self.app()
@@ -174,12 +210,12 @@ class ReleaseTests(unittest.TestCase):
     def publication(self):
         output = self.root / 'signed'
         output.mkdir()
-        name = 'NaiwaPointer-1.2.0-arm64.dmg'
+        name = 'NaiwaPointer-1.2.0-universal.dmg'
         (output / name).write_bytes(b'signed-dmg-fixture')
         digest = hashlib.sha256((output / name).read_bytes()).hexdigest()
         manifest = {
             'source_repository': release.SOURCE, 'source_sha': SHA,
-            'version': '1.2.0', 'build_number': '7', 'architecture': 'arm64',
+            'version': '1.2.0', 'build_number': '7', 'architecture': 'universal',
             'dmg_filename': name, 'dmg_sha256': digest, 'release_workflow_sha': SHA,
         }
         (output / 'release.json').write_text(json.dumps(manifest))
@@ -218,6 +254,8 @@ class ReleaseTests(unittest.TestCase):
         result = self.run_publisher(env)
         self.assertEqual(result.returncode, 0, result.stderr)
         notes = Path(env['NOTES_RECORD']).read_text()
+        self.assertIn('NaiwaPointer-1.2.0-universal.dmg', notes)
+        self.assertIn('Apple Silicon（arm64）和 Intel（x86_64）', notes)
         self.assertIn('最终 DMG 已通过 Apple 公证并附加公证票据', notes)
         self.assertNotIn('应用和 DMG 均已使用 Developer ID 签名、通过 Apple 公证并附加票据', notes)
         self.assertIn('shasum -a 256 -c SHA256SUMS.txt', notes)
@@ -226,13 +264,13 @@ class ReleaseTests(unittest.TestCase):
 
     def test_local_publication_uses_workflow_commit_and_original_assets(self):
         output, env = self.publication()
-        before = (output / 'NaiwaPointer-1.2.0-arm64.dmg').read_bytes()
+        before = (output / 'NaiwaPointer-1.2.0-universal.dmg').read_bytes()
         result = self.run_publisher(env)
         self.assertEqual(result.returncode, 0, result.stderr)
         calls = [line for line in (self.root / 'gh-calls').read_text().splitlines() if line.startswith('release ')]
         self.assertIn('--repo example/release', calls[0])
         self.assertIn('--target ' + SHA, calls[0])
-        self.assertEqual((output / 'NaiwaPointer-1.2.0-arm64.dmg').read_bytes(), before)
+        self.assertEqual((output / 'NaiwaPointer-1.2.0-universal.dmg').read_bytes(), before)
 
     def test_annotated_event_object_does_not_replace_source_commit_in_metadata(self):
         _, env = self.publication()
@@ -252,8 +290,19 @@ class ReleaseTests(unittest.TestCase):
 
     def test_publish_rejects_tampered_dmg_before_any_api_call(self):
         output, env = self.publication()
-        (output / 'NaiwaPointer-1.2.0-arm64.dmg').write_bytes(b'tampered')
+        (output / 'NaiwaPointer-1.2.0-universal.dmg').write_bytes(b'tampered')
         self.assertNotEqual(self.run_publisher(env).returncode, 0)
+        self.assertFalse((self.root / 'gh-calls').exists())
+
+    def test_publish_rejects_thin_architecture_metadata(self):
+        output, env = self.publication()
+        manifest = output / 'release.json'
+        metadata = json.loads(manifest.read_text())
+        metadata['architecture'] = 'arm64'
+        manifest.write_text(json.dumps(metadata))
+        result = self.run_publisher(env)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('Release metadata mismatch', result.stderr)
         self.assertFalse((self.root / 'gh-calls').exists())
 
     def test_publish_rejects_wrong_source_before_any_api_call(self):

@@ -19,7 +19,7 @@ class PublishRetryTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
-        self.files = {'NaiwaPointer-1.0.0-arm64.dmg': b'dmg', 'SHA256SUMS.txt': b'checksum', 'release.json': b'metadata'}
+        self.files = {'NaiwaPointer-1.0.0-universal.dmg': b'dmg', 'SHA256SUMS.txt': b'checksum', 'release.json': b'metadata'}
         for name, data in self.files.items():
             (self.root / name).write_bytes(data)
         self.environment = dict(OUTPUT_DIR=str(self.root), GITHUB_REPOSITORY='massbug/naiwa-pointer',
@@ -120,7 +120,7 @@ class PublishRetryTests(unittest.TestCase):
         self.assertIn('--latest=true', self.calls[-1])
 
     def test_partial_draft_uploads_only_missing_assets_without_resigning(self):
-        self.release['assets'] = [{'name': 'NaiwaPointer-1.0.0-arm64.dmg'}]
+        self.release['assets'] = [{'name': 'NaiwaPointer-1.0.0-universal.dmg'}]
         self.run_publisher()
         uploads = [call[-1] for call in self.calls if call[:2] == ('release', 'upload')]
         self.assertEqual([Path(path).name for path in uploads], ['SHA256SUMS.txt', 'release.json'])
@@ -144,7 +144,7 @@ class PublishRetryTests(unittest.TestCase):
         self.assertEqual(self.calls, [])
 
     def test_existing_changed_asset_is_not_overwritten(self):
-        self.release['assets'] = [{'name': 'NaiwaPointer-1.0.0-arm64.dmg'}]
+        self.release['assets'] = [{'name': 'NaiwaPointer-1.0.0-universal.dmg'}]
         self.corrupt = True
         with self.assertRaisesRegex(SystemExit, 'refusing to overwrite'):
             self.run_publisher()

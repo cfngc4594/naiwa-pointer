@@ -52,9 +52,15 @@ elif tool == 'codesign':
             print('error: The specified item could not be found in the keychain.', file=sys.stderr)
             raise SystemExit(1)
     if '--display' in args:
-        print('TeamIdentifier=' + os.environ.get('MOCK_TEAM', 'ABCDEFGHIJ'))
+        arch = args[args.index('--architecture') + 1]
+        with open(os.environ['CALL_LOG'], 'a') as log:
+            log.write('signature ' + arch + '\n')
+        team = 'WRONGTEAM1' if arch == os.environ.get('MOCK_BAD_ARCH') else os.environ.get('MOCK_TEAM', 'ABCDEFGHIJ')
+        print('TeamIdentifier=' + team)
         print('Authority=Developer ID Application: Test (ABCDEFGHIJ)')
         print('CodeDirectory v=20500 flags=0x10000(runtime)')
+    if '--verify' in args and args[-1].endswith('.app') and '--all-architectures' not in args:
+        raise SystemExit('App verification must cover both architectures')
 elif tool == 'xcrun':
     if args[:2] == ['notarytool', 'submit']:
         if os.environ.get('MOCK_NOTARY_EMPTY'):
@@ -151,11 +157,15 @@ class SigningTests(unittest.TestCase):
         self.assertTrue((self.root / 'notary-artifact').read_text().endswith('.dmg'))
         self.assertIn('hdiutil attach', calls)
         self.assertIn('hdiutil detach', calls)
+        self.assertIn('signature arm64\n', calls)
+        self.assertIn('signature x86_64\n', calls)
         output = self.root / 'out'
         self.assertEqual({p.name for p in output.iterdir()},
-                         {'NaiwaPointer-1.0.0-arm64.dmg', 'release.json', 'SHA256SUMS.txt'})
+                         {'NaiwaPointer-1.0.0-universal.dmg', 'release.json', 'SHA256SUMS.txt'})
         manifest = json.loads((output / 'release.json').read_text())
         self.assertEqual(manifest['team_id'], 'ABCDEFGHIJ')
+        self.assertEqual(manifest['architecture'], 'universal')
+        self.assertEqual(manifest['dmg_filename'], 'NaiwaPointer-1.0.0-universal.dmg')
         self.assertEqual(manifest['release_workflow_sha'], self.env['SOURCE_SHA'])
         self.assertEqual(manifest['dmg_notarization_id'], 'test-submission')
         self.assertNotIn('app_notarization_id', manifest)
@@ -206,6 +216,14 @@ class SigningTests(unittest.TestCase):
         self.assertNotEqual(self.run_signer().returncode, 0)
         self.assertNotIn('xcrun notarytool', (self.root / 'calls').read_text())
         self.assertFalse((self.root / 'out').exists())
+
+    def test_wrong_team_in_intel_slice_stops_before_notarization(self):
+        self.env['MOCK_BAD_ARCH'] = 'x86_64'
+        self.assertNotEqual(self.run_signer().returncode, 0)
+        calls = (self.root / 'calls').read_text()
+        self.assertIn('signature arm64\n', calls)
+        self.assertIn('signature x86_64\n', calls)
+        self.assertNotIn('xcrun notarytool', calls)
 
     def test_rejected_dmg_retains_diagnostic_without_release_manifest(self):
         self.env['MOCK_NOTARY_FAILURE'] = 'dmg'

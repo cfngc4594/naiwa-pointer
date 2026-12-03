@@ -18,7 +18,7 @@ import os
 from pathlib import Path
 import sys
 output = Path(sys.argv[1])
-name = 'NaiwaPointer-{}-arm64.dmg'.format(os.environ['RELEASE_VERSION'])
+name = 'NaiwaPointer-{}-universal.dmg'.format(os.environ['RELEASE_VERSION'])
 expected_files = {name, 'release.json', 'SHA256SUMS.txt'}
 if {p.name for p in output.iterdir()} != expected_files or any(p.is_symlink() or not p.is_file() for p in output.iterdir()):
     raise SystemExit('Unexpected release files')
@@ -27,7 +27,7 @@ with open(output / 'release.json') as stream:
 expected = {
     'source_repository': 'massbug/naiwa-pointer', 'source_sha': os.environ['SOURCE_SHA'],
     'version': os.environ['RELEASE_VERSION'], 'build_number': os.environ['BUILD_NUMBER'],
-    'architecture': 'arm64', 'dmg_filename': name, 'release_workflow_sha': os.environ['SOURCE_SHA'],
+    'architecture': 'universal', 'dmg_filename': name, 'release_workflow_sha': os.environ['SOURCE_SHA'],
 }
 if not all(manifest.get(k) == v for k, v in expected.items()):
     raise SystemExit('Release metadata mismatch')

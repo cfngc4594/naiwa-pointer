@@ -40,7 +40,24 @@ else:
 """,
             'swiftc': """from pathlib import Path
 import sys
-Path(sys.argv[sys.argv.index('-o') + 1]).write_bytes(b'fixture executable')
+target = sys.argv[sys.argv.index('-target') + 1]
+arch = target.removesuffix('-apple-macosx14.0')
+Path(sys.argv[sys.argv.index('-o') + 1]).write_text(arch + '\\n')
+""",
+            'lipo': """import os
+from pathlib import Path
+import sys
+args = sys.argv[1:]
+if args[0] == '-create':
+    slices = [Path(path).read_text() for path in args[1:args.index('-output')]]
+    Path(args[-1]).write_text(''.join(slices))
+elif args[1:2] == ['-verify_arch']:
+    slices = set(Path(args[0]).read_text().split()) - {os.environ.get('MOCK_MISSING_ARCH')}
+    sys.exit(0 if set(args[2:]) <= slices else 1)
+elif args[0] == '-archs':
+    print(' '.join(Path(args[1]).read_text().split()))
+else:
+    sys.exit('Unexpected lipo command')
 """,
             'xcrun': "print('/fixture/sdk')\n",
             'codesign': """import os
@@ -49,7 +66,8 @@ import plistlib
 import sys
 with open(Path(sys.argv[-1]) / 'Contents/Info.plist', 'rb') as stream:
     metadata = plistlib.load(stream)
-Path(os.environ['SIGN_RECORD']).write_text(metadata['CFBundleShortVersionString'])
+if '--sign' in sys.argv:
+    Path(os.environ['SIGN_RECORD']).write_text(metadata['CFBundleShortVersionString'])
 """,
         }
         for name, content in stubs.items():
@@ -78,7 +96,16 @@ Path(os.environ['SIGN_RECORD']).write_text(metadata['CFBundleShortVersionString'
         self.assertEqual(metadata['CFBundleVersion'], '123')
         self.assertEqual(metadata['CFBundleIdentifier'], 'com.naiwa.pointer')
         self.assertEqual(metadata['CFBundleDisplayName'], '奶蛙光标')
+        self.assertEqual(metadata['LSMinimumSystemVersion'], '14.0')
+        binary = self.root / 'build/NaiwaPointer.app/Contents/MacOS' / metadata['CFBundleExecutable']
+        self.assertCountEqual(binary.read_text().split(), ['arm64', 'x86_64'])
         self.assertEqual((self.root / 'signed-version').read_text(), '2.4.6')
+
+    def test_missing_slice_is_rejected_before_assembly_and_signing(self):
+        self.environment['MOCK_MISSING_ARCH'] = 'x86_64'
+        self.assertNotEqual(self.build().returncode, 0)
+        self.assertFalse((self.root / 'build/NaiwaPointer.app').exists())
+        self.assertFalse((self.root / 'signed-version').exists())
 
     def test_local_build_has_a_development_version(self):
         result = self.build()

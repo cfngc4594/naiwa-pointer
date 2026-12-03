@@ -9,6 +9,7 @@ from pathlib import Path, PurePosixPath
 import plistlib
 import re
 import stat
+import struct
 import zipfile
 
 APP = "NaiwaPointer.app"
@@ -49,6 +50,39 @@ def allowed_file(path):
     return False
 
 
+def validate_universal_binary(binary):
+    # Mach-O fat headers are big-endian. Both executable slices are little-endian.
+    architectures = {(0x0100000C, 0), (0x01000007, 3)}  # arm64, x86_64 (generic subtypes)
+    message = "Expected a Universal Mach-O executable with arm64 and x86_64 slices"
+    mach_header = struct.Struct("<8I")
+    with binary.open("rb") as stream:
+        header = stream.read(8)
+        require(len(header) == 8, message)
+        magic, count = struct.unpack(">II", header)
+        require(magic in (0xCAFEBABE, 0xCAFEBABF) and count == len(architectures), message)
+        arch_format = ">5I" if magic == 0xCAFEBABE else ">2I2Q2I"
+        table_size = count * struct.calcsize(arch_format)
+        table = stream.read(table_size)
+        require(len(table) == table_size, message)
+
+        file_size = os.fstat(stream.fileno()).st_size
+        ranges = []
+        for cpu, subtype, offset, size, alignment, *_ in struct.iter_unpack(arch_format, table):
+            require((cpu, subtype) in architectures, message)
+            architectures.remove((cpu, subtype))
+            require(offset >= 8 + table_size and size >= mach_header.size and offset + size <= file_size,
+                    "Invalid Mach-O slice extent")
+            require(alignment <= 31 and offset % (1 << alignment) == 0, "Invalid Mach-O slice alignment")
+            ranges.append((offset, offset + size))
+
+            stream.seek(offset)
+            slice_header = mach_header.unpack(stream.read(mach_header.size))
+            require(slice_header[:4] == (0xFEEDFACF, cpu, subtype, 2)  # MH_MAGIC_64, MH_EXECUTE
+                    and slice_header[5] <= size - mach_header.size, "Invalid Mach-O executable slice header")
+        first, second = sorted(ranges)
+        require(first[1] <= second[0], "Overlapping Mach-O slices")
+
+
 def validate_tree(app, version, build):
     require(app.is_dir() and not app.is_symlink(), "Missing regular app directory")
     total = 0
@@ -74,10 +108,7 @@ def validate_tree(app, version, build):
         "LSMinimumSystemVersion": "14.0",
     }
     require(all(info.get(key) == value for key, value in expected.items()), "Unexpected bundle metadata")
-    binary = app / "Contents/MacOS/NaiwaPointer"
-    with open(binary, "rb") as stream:
-        header = stream.read(8)
-    require(header == b"\xcf\xfa\xed\xfe\x0c\x00\x00\x01", "Expected a thin arm64 Mach-O executable")
+    validate_universal_binary(app / "Contents/MacOS/NaiwaPointer")
     require((app / "Contents/Resources/AppIcon.icns").is_file(), "App icon is missing")
     require(any((app / "Contents/Resources/Cursors").glob("*.png")), "Cursor resources are missing")
 
@@ -94,7 +125,7 @@ def prepare(source, output, sha, version, build):
                 package.write(path, str(path.relative_to(app.parent)))
     metadata = {
         "source_repository": SOURCE, "source_sha": sha, "version": version,
-        "build_number": build, "architecture": "arm64", "minimum_macos": "14.0",
+        "build_number": build, "architecture": "universal", "minimum_macos": "14.0",
         "unsigned_sha256": sha256(archive),
     }
     (output / "build.json").write_text(json.dumps(metadata, indent=2) + "\n")

@@ -103,7 +103,8 @@ def publish():
     output = Path(os.environ['OUTPUT_DIR'])
     tag = 'v' + version
     marker = f'<!-- naiwarelease:{repository}:{run_id}:{sha} -->'
-    names = [f'NaiwaPointer-{version}-arm64.dmg', 'SHA256SUMS.txt', 'release.json']
+    dmg_name = f'NaiwaPointer-{version}-universal.dmg'
+    names = [dmg_name, 'SHA256SUMS.txt', 'release.json']
     existing = lookup_release(repository, tag)
     if existing is not None:
         if marker not in existing.get('body', '') or existing.get('targetCommitish') != sha:
@@ -131,8 +132,8 @@ def publish():
             notes = temporary / 'notes.md'
             notes.write_text(
                 '## 安装\n\n'
-                '- 系统要求：macOS 14 及以上版本、Apple Silicon（arm64）。\n'
-                f'- 下载 `NaiwaPointer-{version}-arm64.dmg`，打开磁盘映像，将 `NaiwaPointer.app` 拖入“应用程序”文件夹。\n\n'
+                '- 系统要求：macOS 14 及以上版本，支持 Apple Silicon（arm64）和 Intel（x86_64）。\n'
+                f'- 下载 `{dmg_name}`，打开磁盘映像，将 `NaiwaPointer.app` 拖入“应用程序”文件夹。\n\n'
                 '## 完整性校验\n\n'
                 '将 DMG 和 `SHA256SUMS.txt` 下载到同一目录后执行：\n\n'
                 '```bash\nshasum -a 256 -c SHA256SUMS.txt\n```\n\n'

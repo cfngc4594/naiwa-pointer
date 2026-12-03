@@ -87,11 +87,13 @@ security set-key-partition-list -S apple-tool:,apple:,codesign: -s \
 echo '==> Signing application'
 codesign --force --timestamp --options runtime --keychain "$KEYCHAIN" \
   --sign "$APPLE_SIGNING_IDENTITY" "$APP_PATH"
-codesign --verify --strict --verbose=2 "$APP_PATH"
-SIGNATURE="$(codesign --display --verbose=4 "$APP_PATH" 2>&1)"
-echo "$SIGNATURE" | grep -Fx "TeamIdentifier=$APPLE_TEAM_ID"
-echo "$SIGNATURE" | grep -F 'Authority=Developer ID Application:'
-echo "$SIGNATURE" | grep -E 'flags=.*runtime'
+codesign --verify --strict --all-architectures --verbose=2 "$APP_PATH"
+for arch in arm64 x86_64; do
+  SIGNATURE="$(codesign --display --architecture "$arch" --verbose=4 "$APP_PATH" 2>&1)"
+  echo "$SIGNATURE" | grep -Fx "TeamIdentifier=$APPLE_TEAM_ID"
+  echo "$SIGNATURE" | grep -F 'Authority=Developer ID Application:'
+  echo "$SIGNATURE" | grep -E 'flags=.*runtime'
+done
 
 notarize() {
   local artifact="$1" receipt="$2"
@@ -125,7 +127,7 @@ if [[ -f "$APP_PATH/Contents/Resources/AppIcon.icns" ]]; then
 fi
 chmod -R a+rX "$STAGING"
 mkdir -p "$OUTPUT_DIR"
-DMG="$OUTPUT_DIR/NaiwaPointer-${RELEASE_VERSION}-arm64.dmg"
+DMG="$OUTPUT_DIR/NaiwaPointer-${RELEASE_VERSION}-universal.dmg"
 hdiutil create -volname 'Naiwa Pointer' -srcfolder "$STAGING" \
   -format UDZO -fs HFS+ -ov "$DMG"
 codesign --force --timestamp --identifier com.naiwa.pointer.dmg \
@@ -140,7 +142,7 @@ spctl --assess --type open --context context:primary-signature --verbose=2 "$DMG
 MOUNT_POINT="$SIGN_TEMP/mounted"
 mkdir "$MOUNT_POINT"
 hdiutil attach "$DMG" -readonly -nobrowse -mountpoint "$MOUNT_POINT" -quiet
-codesign --verify --strict --verbose=2 "$MOUNT_POINT/NaiwaPointer.app"
+codesign --verify --strict --all-architectures --verbose=2 "$MOUNT_POINT/NaiwaPointer.app"
 spctl --assess --type execute --verbose=2 "$MOUNT_POINT/NaiwaPointer.app"
 hdiutil detach "$MOUNT_POINT" -quiet
 MOUNT_POINT=""
@@ -160,7 +162,7 @@ manifest = {
     'source_sha': os.environ['SOURCE_SHA'],
     'version': os.environ['RELEASE_VERSION'],
     'build_number': os.environ['BUILD_NUMBER'],
-    'architecture': 'arm64', 'minimum_macos': '14.0',
+    'architecture': 'universal', 'minimum_macos': '14.0',
     'team_id': os.environ['APPLE_TEAM_ID'],
     'signing_certificate_sha1': os.environ['APPLE_SIGNING_IDENTITY'].upper(),
     'dmg_notarization_id': dmg_receipt['id'],

@@ -7,6 +7,8 @@ import subprocess
 import tempfile
 import unittest
 
+from macho_fixture import universal_macho
+
 ROOT = Path(__file__).resolve().parents[2]
 SHA = 'a' * 40
 
@@ -19,7 +21,7 @@ class BuildSummaryTests(unittest.TestCase):
             app = source / 'build/NaiwaPointer.app'
             (app / 'Contents/MacOS').mkdir(parents=True)
             (app / 'Contents/Resources/Cursors').mkdir(parents=True)
-            (app / 'Contents/MacOS/NaiwaPointer').write_bytes(b'\xcf\xfa\xed\xfe\x0c\x00\x00\x01fixture')
+            (app / 'Contents/MacOS/NaiwaPointer').write_bytes(universal_macho())
             (app / 'Contents/Resources/AppIcon.icns').write_bytes(b'icon')
             (app / 'Contents/Resources/Cursors/arrow.png').write_bytes(b'cursor')
             info = {'CFBundleIdentifier': 'com.naiwa.pointer', 'CFBundleExecutable': 'NaiwaPointer',
@@ -34,7 +36,6 @@ class BuildSummaryTests(unittest.TestCase):
             tools.mkdir()
             stubs = {
                 'git': '#!/bin/sh\nif [ "$3" = rev-parse ]; then printf "%s\\n" "' + SHA + '"; fi\n',
-                'uname': '#!/bin/sh\nprintf "arm64\\n"\n',
                 'xcodebuild': '#!/bin/sh\nexit 0\n',
                 'swiftc': '#!/bin/sh\nexit 0\n',
                 'codesign': '#!/bin/sh\nexit 0\n',
@@ -55,7 +56,7 @@ class BuildSummaryTests(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             self.assertTrue((root / 'out/unsigned.zip').is_file())
             self.assertIn('archive_sha256=', outputs.read_text())
-            self.assertIn('版本： 1.2.3；build： 7；架构：arm64', summary.read_text())
+            self.assertIn('版本： 1.2.3；build： 7；架构：universal（arm64 + x86_64）', summary.read_text())
             self.assertIn(SHA, summary.read_text())
 
 
