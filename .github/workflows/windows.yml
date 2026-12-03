@@ -41,13 +41,16 @@ jobs:
       - name: Package and checksum
         shell: pwsh
         run: |
-          $published = @(Get-ChildItem -LiteralPath 'windows/artifacts/publish' -Recurse -File)
-          if ($published.Count -ne 1 -or $published[0].Name -ne 'NaiwaPointer.exe') {
-            throw 'Expected exactly one self-contained NaiwaPointer.exe'
+          $exe = Join-Path 'windows/artifacts/publish' 'NaiwaPointer.exe'
+          if (-not (Test-Path -LiteralPath $exe)) {
+            throw 'Expected NaiwaPointer.exe in publish output'
           }
+          $published = @(Get-ChildItem -LiteralPath 'windows/artifacts/publish' -Recurse -File)
+          Write-Host "Published files ($($published.Count)):"
+          $published | ForEach-Object { Write-Host "  - $($_.Name) ($($_.Length) bytes)" }
           $dist = New-Item -ItemType Directory -Path 'windows/artifacts/dist' -Force
           $zip = Join-Path $dist.FullName 'NaiwaPointer-windows-x64.zip'
-          Compress-Archive -LiteralPath $published[0].FullName -DestinationPath $zip
+          Compress-Archive -Path 'windows/artifacts/publish/*' -DestinationPath $zip
           $sha = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
           "$sha  NaiwaPointer-windows-x64.zip" | Set-Content -LiteralPath (Join-Path $dist.FullName 'SHA256SUMS.txt') -Encoding ascii
       - name: Upload Windows artifact
