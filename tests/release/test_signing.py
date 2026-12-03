@@ -7,23 +7,30 @@ from pathlib import Path
 import hashlib
 import ssl
 import subprocess
+import sys
 import tempfile
 import textwrap
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
 
-MOCK = r'''#!/usr/bin/env python3
-import json
+MOCK = r'''import json
 import os
 from pathlib import Path
 import shutil
 import sys
 tool = Path(sys.argv[0]).name
 args = sys.argv[1:]
+if tool == 'python3' and Path(args[0]).name != 'dmg_layout.py':
+    os.execv(sys.executable, [sys.executable, *args])
 with open(os.environ['CALL_LOG'], 'a') as log:
     # Deliberately do not record credential arguments.
-    log.write(tool + ' ' + (' '.join(args[:2]) if tool == 'xcrun' else (args[0] if args else '')) + '\n')
+    action = ' '.join(args[:2]) if tool == 'xcrun' else (args[0] if args else '')
+    if tool == 'python3':
+        action = 'dmg_layout.py'
+    if tool == 'hdiutil' and '-force' in args:
+        action += ' -force'
+    log.write(tool + ' ' + action + '\n')
 if tool == 'security':
     if args[0] == 'create-keychain':
         Path(args[-1]).touch()
@@ -89,15 +96,66 @@ elif tool == 'ditto':
         dest.write_bytes(b'fake-zip')
     else:
         shutil.copytree(src, dest)
+elif tool == 'swift':
+    source = sys.stdin.read()
+    assert '.suitableForBookmarkFile' in source and 'workspace.setIcon' in source
+    Path(args[-1]).write_bytes(b'fixture Finder alias with custom icon')
+elif tool == 'chflags':
+    assert args[0] == 'hidden'
+    assert [Path(path).name for path in args[1:]] == ['.background', '.VolumeIcon.icns']
+    assert all(Path(path).exists() for path in args[1:])
+elif tool == 'SetFile':
+    assert args[:2] in (['-a', 'V'], ['-a', 'C'])
+    assert all(Path(path).exists() for path in args[2:])
+elif tool == 'python3':
+    if os.environ.get('MOCK_LAYOUT_FAILURE'):
+        raise SystemExit('Fixture layout failure')
+    mount = Path(args[1])
+    assert (mount / '.background/background.png').is_file()
+    (mount / '.DS_Store').write_bytes(b'fixture generated layout')
 elif tool == 'hdiutil':
+    volume = Path(os.environ['DMG_VOLUME'])
+    mount_state = Path(os.environ['MOUNT_STATE'])
     if args[0] == 'create':
-        Path(args[-1]).write_bytes(b'fake-signed-dmg')
-        source = args[args.index('-srcfolder') + 1]
-        Path(os.environ['STAGING_RECORD']).write_text(source)
+        assert args[args.index('-format') + 1] == 'UDRW'
+        assert args[args.index('-volname') + 1] == 'Naiwa Pointer'
+        assert args[args.index('-fs') + 1] == 'HFS+'
+        staging = Path(args[args.index('-srcfolder') + 1])
+        assert set(path.name for path in staging.iterdir()) == {
+            'NaiwaPointer.app', 'Applications', '.background', '.VolumeIcon.icns',
+        }
+        assert (staging / 'Applications').read_bytes() == b'fixture Finder alias with custom icon'
+        assert (staging / '.VolumeIcon.icns').read_bytes() == b'fixture app icon'
+        shutil.copytree(staging, volume)
+        Path(args[-1]).write_bytes(b'fake-writable-dmg')
     elif args[0] == 'attach':
         mount = Path(args[args.index('-mountpoint') + 1])
-        staging = Path(Path(os.environ['STAGING_RECORD']).read_text())
-        shutil.copytree(staging / 'NaiwaPointer.app', mount / 'NaiwaPointer.app')
+        assert not mount_state.exists()
+        assert '-nobrowse' in args
+        if '-readwrite' in args:
+            assert '-noverify' in args
+            assert Path(args[1]).read_bytes() == b'fake-writable-dmg'
+        else:
+            assert '-readonly' in args
+            assert Path(args[1]).read_bytes() == b'fake-signed-dmg'
+        shutil.copytree(volume, mount, dirs_exist_ok=True)
+        mount_state.write_text(str(mount))
+    elif args[0] == 'detach':
+        mount = Path(args[1])
+        assert mount_state.read_text() == str(mount)
+        if os.environ.get('MOCK_BUSY_DMG') and '-force' not in args:
+            raise SystemExit('Fixture mount is busy')
+        if (mount / '.DS_Store').exists():
+            shutil.copyfile(mount / '.DS_Store', volume / '.DS_Store')
+        shutil.rmtree(mount)
+        mount_state.unlink()
+    elif args[0] == 'convert':
+        assert not mount_state.exists()
+        assert Path(args[1]).read_bytes() == b'fake-writable-dmg'
+        assert (volume / '.DS_Store').read_bytes() == b'fixture generated layout'
+        assert args[args.index('-format') + 1] == 'UDZO'
+        assert args[args.index('-imagekey') + 1] == 'zlib-level=9'
+        Path(args[args.index('-o') + 1]).write_bytes(b'fake-signed-dmg')
 '''
 
 
@@ -108,12 +166,14 @@ class SigningTests(unittest.TestCase):
         self.root = Path(self.temp.name)
         tools = self.root / 'bin'
         tools.mkdir()
-        for tool in ('security', 'codesign', 'xcrun', 'ditto', 'hdiutil', 'spctl'):
+        for tool in ('security', 'codesign', 'xcrun', 'ditto', 'hdiutil', 'spctl', 'swift', 'chflags', 'SetFile', 'python3'):
             path = tools / tool
-            path.write_text(textwrap.dedent(MOCK))
+            path.write_text(f'#!{sys.executable}\n' + textwrap.dedent(MOCK))
             path.chmod(0o755)
         app = self.root / 'NaiwaPointer.app'
-        app.mkdir()
+        resources = app / 'Contents/Resources'
+        resources.mkdir(parents=True)
+        (resources / 'AppIcon.icns').write_bytes(b'fixture app icon')
         runner = self.root / 'runner'
         runner.mkdir()
         self.env = dict(
@@ -126,7 +186,8 @@ class SigningTests(unittest.TestCase):
             APPLE_API_PRIVATE_KEY='-----BEGIN PRIVATE KEY-----\nfake\n-----END PRIVATE KEY-----\n',
             APPLE_TEAM_ID='ABCDEFGHIJ', APPLE_SIGNING_IDENTITY='a' * 40,
             APPLE_API_KEY_ID='1234567890', APPLE_API_ISSUER_ID='11111111-2222-3333-4444-555555555555',
-            CALL_LOG=str(self.root / 'calls'), STAGING_RECORD=str(self.root / 'staging'),
+            CALL_LOG=str(self.root / 'calls'), DMG_VOLUME=str(self.root / 'volume'),
+            MOUNT_STATE=str(self.root / 'mount-state'),
             KEYCHAIN_REGISTRATION=str(self.root / 'keychain-registration'),
             NOTARY_STATE=str(self.root / 'notary-state'), NOTARY_ARTIFACT=str(self.root / 'notary-artifact'),
         )
@@ -135,7 +196,8 @@ class SigningTests(unittest.TestCase):
         result = subprocess.run(['bash', str(ROOT / 'scripts/ci/sign.sh')], env=self.env, capture_output=True, text=True)
         remaining = list((self.root / 'runner').iterdir())
         self.assertTrue(all(path.name == 'notarization' for path in remaining),
-                        'Temporary credentials survived cleanup')
+                        'Temporary signing or DMG files survived cleanup')
+        self.assertFalse((self.root / 'mount-state').exists(), 'A DMG mount survived cleanup')
         for directory in remaining:
             for receipt in directory.iterdir():
                 self.assertEqual(receipt.suffix, '.json')
@@ -157,6 +219,13 @@ class SigningTests(unittest.TestCase):
         self.assertTrue((self.root / 'notary-artifact').read_text().endswith('.dmg'))
         self.assertIn('hdiutil attach', calls)
         self.assertIn('hdiutil detach', calls)
+        self.assertEqual([line for line in calls.splitlines() if line.startswith((
+            'hdiutil ', 'chflags ', 'SetFile ', 'python3 dmg_layout', 'xcrun notarytool submit',
+        ))], [
+            'hdiutil create', 'hdiutil attach', 'chflags hidden', 'SetFile -a', 'SetFile -a',
+            'python3 dmg_layout.py', 'hdiutil detach', 'hdiutil convert', 'xcrun notarytool submit',
+            'hdiutil attach', 'hdiutil detach',
+        ])
         self.assertIn('signature arm64\n', calls)
         self.assertIn('signature x86_64\n', calls)
         output = self.root / 'out'
@@ -228,7 +297,7 @@ class SigningTests(unittest.TestCase):
     def test_rejected_dmg_retains_diagnostic_without_release_manifest(self):
         self.env['MOCK_NOTARY_FAILURE'] = 'dmg'
         self.assertNotEqual(self.run_signer().returncode, 0)
-        self.assertNotIn('hdiutil attach', (self.root / 'calls').read_text())
+        self.assertEqual((self.root / 'calls').read_text().count('hdiutil attach\n'), 1)
         receipt = json.loads((self.root / 'runner/notarization/dmg-notary.json').read_text())
         self.assertEqual(receipt['status'], 'Invalid')
         self.assertEqual(receipt['id'], 'test-submission')
@@ -244,10 +313,27 @@ class SigningTests(unittest.TestCase):
         self.assertIn('In Progress', result.stdout + result.stderr)
         self.assertNotIn('JSONDecodeError', result.stdout + result.stderr)
         self.assertNotIn('Traceback', result.stdout + result.stderr)
-        self.assertNotIn('hdiutil attach', (self.root / 'calls').read_text())
+        self.assertEqual((self.root / 'calls').read_text().count('hdiutil attach\n'), 1)
         receipt = json.loads((self.root / 'runner/notarization/dmg-notary.json').read_text())
         self.assertEqual(receipt['status'], 'In Progress')
         self.assertEqual(receipt['id'], 'test-submission')
+
+    def test_layout_failure_detaches_and_stops_before_conversion_or_notarization(self):
+        self.env['MOCK_LAYOUT_FAILURE'] = '1'
+        result = self.run_signer()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('Fixture layout failure', result.stderr)
+        calls = (self.root / 'calls').read_text()
+        self.assertIn('python3 dmg_layout.py\nhdiutil detach\n', calls)
+        self.assertNotIn('hdiutil convert', calls)
+        self.assertNotIn('xcrun notarytool', calls)
+
+    def test_busy_read_write_mount_is_forcibly_detached_on_failure(self):
+        self.env['MOCK_BUSY_DMG'] = '1'
+        self.assertNotEqual(self.run_signer().returncode, 0)
+        calls = (self.root / 'calls').read_text()
+        self.assertIn('hdiutil detach -force\n', calls)
+        self.assertNotIn('hdiutil convert', calls)
 
     def test_notary_polling_continues_to_acceptance(self):
         self.env.update(MOCK_NOTARY_PENDING_ONCE='1', NOTARY_POLL_SECONDS='0.01')
@@ -264,13 +350,13 @@ class SigningTests(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn('returned no valid JSON', result.stderr)
         self.assertNotIn('Traceback', result.stderr)
-        self.assertNotIn('hdiutil attach', (self.root / 'calls').read_text())
+        self.assertEqual((self.root / 'calls').read_text().count('hdiutil attach\n'), 1)
 
     def test_rejected_dmg_never_writes_release_manifest(self):
         self.env['MOCK_NOTARY_FAILURE'] = 'dmg'
         self.assertNotEqual(self.run_signer().returncode, 0)
         self.assertFalse((self.root / 'out/release.json').exists())
-        self.assertNotIn('hdiutil attach', (self.root / 'calls').read_text())
+        self.assertEqual((self.root / 'calls').read_text().count('hdiutil attach\n'), 1)
 
 
 if __name__ == '__main__':

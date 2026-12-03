@@ -103,33 +103,8 @@ notarize() {
 }
 
 NOTARY_DIR="$RUNNER_TEMP/notarization"
-STAGING="$SIGN_TEMP/dmg-root"
-mkdir "$STAGING"
-ditto "$APP_PATH" "$STAGING/NaiwaPointer.app"
-if command -v swift >/dev/null 2>&1 && [[ -d /Applications ]]; then
-  swift - "$STAGING/Applications" <<'SWIFT' || ln -s /Applications "$STAGING/Applications"
-import Foundation
-import AppKit
-let dest = URL(fileURLWithPath: CommandLine.arguments[1])
-let target = URL(fileURLWithPath: "/Applications")
-let data = try target.bookmarkData(options: .suitableForBookmarkFile, includingResourceValuesForKeys: nil, relativeTo: nil)
-try URL.writeBookmarkData(data, to: dest)
-_ = NSWorkspace.shared.setIcon(NSWorkspace.shared.icon(forFile: "/Applications"), forFile: dest.path, options: [])
-SWIFT
-else
-  ln -s /Applications "$STAGING/Applications"
-fi
-mkdir -p "$STAGING/.background"
-cp "$TOOLS_DIR/../dmg_background.png" "$STAGING/.background/background.png"
-cp "$TOOLS_DIR/../dmg_ds_store" "$STAGING/.DS_Store"
-if [[ -f "$APP_PATH/Contents/Resources/AppIcon.icns" ]]; then
-  cp "$APP_PATH/Contents/Resources/AppIcon.icns" "$STAGING/.VolumeIcon.icns"
-fi
-chmod -R a+rX "$STAGING"
-mkdir -p "$OUTPUT_DIR"
 DMG="$OUTPUT_DIR/NaiwaPointer-${RELEASE_VERSION}-universal.dmg"
-hdiutil create -volname 'Naiwa Pointer' -srcfolder "$STAGING" \
-  -format UDZO -fs HFS+ -ov "$DMG"
+bash "$TOOLS_DIR/package_dmg.sh" "$APP_PATH" "$DMG"
 codesign --force --timestamp --identifier com.naiwa.pointer.dmg \
   --keychain "$KEYCHAIN" --sign "$APPLE_SIGNING_IDENTITY" "$DMG"
 codesign --verify --strict --verbose=2 "$DMG"
@@ -138,7 +113,7 @@ xcrun stapler staple "$DMG"
 xcrun stapler validate "$DMG"
 spctl --assess --type open --context context:primary-signature --verbose=2 "$DMG"
 
-# Validate the actual app inside the final image as well as the staging bundle.
+# Validate the actual app inside the final image before publishing.
 MOUNT_POINT="$SIGN_TEMP/mounted"
 mkdir "$MOUNT_POINT"
 hdiutil attach "$DMG" -readonly -nobrowse -mountpoint "$MOUNT_POINT" -quiet
