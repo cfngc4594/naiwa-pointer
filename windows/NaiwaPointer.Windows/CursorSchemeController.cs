@@ -12,22 +12,24 @@ internal sealed class CursorSchemeController
         cancellationToken.ThrowIfCancellationRequested();
         if (!enabled)
         {
-            WindowsCursorApplier.RestoreSystemDefaults();
+            WindowsCursorApplier.RestoreSystemDefaults(cancellationToken);
             PruneInactiveSets(activeDirectory: null);
             return;
         }
 
         var files = generator.Generate(preferences.Size, preferences.GlobalPreset, PreferencesStore.CursorDirectory,
-            preferences.Overrides, cancellationToken);
+            preferences.Overrides, cancellationToken, displayScale: WindowsCursorApplier.GetDisplayScale());
         string published = Path.GetDirectoryName(files[WindowsCursorSlot.Arrow])!;
-        if (cancellationToken.IsCancellationRequested)
+        try
+        {
+            // Keep files in place through application and rollback. Cleanup follows a successful reload.
+            WindowsCursorApplier.Apply(files, preferences.Size, cancellationToken);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             TryDelete(published);
-            cancellationToken.ThrowIfCancellationRequested();
+            throw;
         }
-
-        // Keep files in place through application and rollback. Cleanup follows a successful reload.
-        WindowsCursorApplier.Apply(files);
         PruneInactiveSets(published);
     }
 

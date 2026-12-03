@@ -17,15 +17,19 @@ public sealed class CursorGenerationService
         .ToArray();
 
     /// <summary>
-    /// Publishes a complete immutable set in its own child of targetDirectory. The caller owns the
-    /// published directory and must keep it for as long as any cursor points to it.
+    /// Publishes a complete immutable set under a new path for Windows to reload. Size is the
+    /// logical size at 96 DPI, and displayScale sets the bitmap resolution. The caller must keep
+    /// the published directory for as long as any cursor points to it.
     /// </summary>
     public IReadOnlyDictionary<WindowsCursorSlot, string> Generate(int size, NaiwaColorPreset globalPreset,
         string targetDirectory, IReadOnlyDictionary<WindowsCursorSlot, NaiwaColorPreset>? overrides = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default, double displayScale = 1)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(size, MinimumSize);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(size, MaximumSize);
+        if (!double.IsFinite(displayScale) || displayScale < 1)
+            throw new ArgumentOutOfRangeException(nameof(displayScale));
+        int bitmapSize = (int)Math.Min(Math.Ceiling(size * displayScale), CursorBinaryEncoder.MaximumDimension);
         ArgumentException.ThrowIfNullOrWhiteSpace(targetDirectory);
         _ = globalPreset.Describe();
 
@@ -53,8 +57,8 @@ public sealed class CursorGenerationService
                 cancellationToken.ThrowIfCancellationRequested();
                 var slot = definition.Slot;
                 NaiwaColorPreset preset = snapshot.GetValueOrDefault(slot, globalPreset);
-                var (x, y) = definition.GetHotspot(size, size);
-                byte[][] frames = CursorSpriteRenderer.RenderFrames(slot, preset, size, cancellationToken)
+                var (x, y) = definition.GetHotspot(bitmapSize, bitmapSize);
+                byte[][] frames = CursorSpriteRenderer.RenderFrames(slot, preset, bitmapSize, cancellationToken)
                     .Select(frame => CursorBinaryEncoder.EncodeCur(frame, x, y))
                     .ToArray();
 

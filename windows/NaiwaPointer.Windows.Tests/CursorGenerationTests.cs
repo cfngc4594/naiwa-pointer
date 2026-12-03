@@ -7,11 +7,14 @@ namespace NaiwaPointer.Windows.Tests;
 public sealed class CursorGenerationTests
 {
     [Theory]
-    [InlineData(32, NaiwaColorPreset.ClassicYellow, false)]
-    [InlineData(48, NaiwaColorPreset.AuroraFlow, false)]
-    [InlineData(64, NaiwaColorPreset.CharcoalGray, true)]
-    [InlineData(96, NaiwaColorPreset.RainbowFlow, true)]
-    public void GeneratesLoadableSchemesWithExpectedPresets(int size, NaiwaColorPreset global, bool useOverrides)
+    [InlineData(32, 1, 32, NaiwaColorPreset.ClassicYellow, false)]
+    [InlineData(48, 1, 48, NaiwaColorPreset.AuroraFlow, false)]
+    [InlineData(64, 1, 64, NaiwaColorPreset.CharcoalGray, true)]
+    [InlineData(96, 1, 96, NaiwaColorPreset.RainbowFlow, true)]
+    [InlineData(54, 1.25, 68, NaiwaColorPreset.ClassicYellow, false)]
+    [InlineData(96, 3, 256, NaiwaColorPreset.ClassicYellow, false)]
+    public void GeneratesLoadableSchemesWithExpectedPresets(int logicalSize, double scale, int bitmapSize,
+        NaiwaColorPreset global, bool useOverrides)
     {
         using var directory = new TestDirectory();
         var overrides = useOverrides ? new Dictionary<WindowsCursorSlot, NaiwaColorPreset>
@@ -21,10 +24,12 @@ public sealed class CursorGenerationTests
             [WindowsCursorSlot.Wait] = NaiwaColorPreset.CandyFlow
         } : null;
 
-        var files = new CursorGenerationService().Generate(size, global, directory.Path, overrides);
+        var files = new CursorGenerationService().Generate(logicalSize, global, directory.Path, overrides, displayScale: scale);
         string output = Assert.Single(Directory.GetDirectories(directory.Path));
         Assert.Equal(15, files.Count);
         Assert.Equal(15, Directory.GetFiles(output).Length);
+        var settings = CursorRegistrySettings.ForNaiwa(files, logicalSize);
+        Assert.Contains(("CursorBaseSize", (object)logicalSize), settings);
 
         foreach (var definition in WindowsCursorSlots.All)
         {
@@ -37,14 +42,14 @@ public sealed class CursorGenerationTests
 
             byte[] file = File.ReadAllBytes(path);
             byte[] actualFirst = file;
-            var (x, y) = definition.GetHotspot(size, size);
+            var (x, y) = definition.GetHotspot(bitmapSize, bitmapSize);
             if (definition.Spins || flow)
             {
                 int[]? rates = definition.Spins ? Enumerable.Range(0, 24).Select(i => 2 + i % 2).ToArray() : null;
                 byte[][] frames = CursorBinaryTests.VerifyAni(file, 24, definition.Spins ? 3 : 5, rates);
                 foreach (byte[] frame in frames)
                 {
-                    using var image = CursorBinaryTests.VerifyCur(frame, size, x, y);
+                    using var image = CursorBinaryTests.VerifyCur(frame, bitmapSize, x, y);
                     Assert.Equal(0, image[0, 0].A);
                 }
                 actualFirst = frames[0];
@@ -52,11 +57,11 @@ public sealed class CursorGenerationTests
             }
             else
             {
-                using var image = CursorBinaryTests.VerifyCur(file, size, x, y);
+                using var image = CursorBinaryTests.VerifyCur(file, bitmapSize, x, y);
                 Assert.Equal(0, image[0, 0].A);
             }
             // Validate the default or override preset in the file as well as its animation flag.
-            using var expected = CursorSpriteRenderer.RenderFrames(slot, preset, size).GetEnumerator();
+            using var expected = CursorSpriteRenderer.RenderFrames(slot, preset, bitmapSize).GetEnumerator();
             Assert.True(expected.MoveNext());
             byte[] first = CursorBinaryEncoder.EncodeCur(expected.Current, x, y);
             Assert.Equal(first, actualFirst);
@@ -79,15 +84,28 @@ public sealed class CursorGenerationTests
     }
 
     [Fact]
-    public void NewSetKeepsPreviousPublishedPathsReadable()
+    public void SizeChangesAndReappliesGetNewPathsAndKeepPreviousFilesReadable()
     {
         using var directory = new TestDirectory();
         var service = new CursorGenerationService();
         var first = service.Generate(32, NaiwaColorPreset.ClassicYellow, directory.Path);
-        var next = service.Generate(32, NaiwaColorPreset.MintTeal, directory.Path);
-        Assert.NotEqual(first[WindowsCursorSlot.Arrow], next[WindowsCursorSlot.Arrow]);
-        Assert.All(first.Values, path => Assert.True(File.Exists(path)));
-        Assert.All(next.Values, path => Assert.True(File.Exists(path)));
+        var resized = service.Generate(96, NaiwaColorPreset.ClassicYellow, directory.Path);
+        var reapplied = service.Generate(96, NaiwaColorPreset.ClassicYellow, directory.Path);
+        Assert.Equal(3, Directory.GetDirectories(directory.Path).Length);
+        foreach (var definition in WindowsCursorSlots.All)
+        {
+            var slot = definition.Slot;
+            string[] paths = [first[slot], resized[slot], reapplied[slot]];
+            Assert.Equal(3, paths.Distinct(StringComparer.OrdinalIgnoreCase).Count());
+            Assert.Single(paths.Select(Path.GetFileName).Distinct());
+            Assert.All(paths, path => Assert.True(File.Exists(path)));
+        }
+
+        byte[] small = File.ReadAllBytes(first[WindowsCursorSlot.Arrow]);
+        byte[] large = File.ReadAllBytes(resized[WindowsCursorSlot.Arrow]);
+        Assert.Equal((byte)32, small[6]);
+        Assert.Equal((byte)96, large[6]);
+        Assert.Equal(large, File.ReadAllBytes(reapplied[WindowsCursorSlot.Arrow]));
     }
 
     private static void VerifyWin32Load(string path)

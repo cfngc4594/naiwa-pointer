@@ -30,6 +30,7 @@ public partial class MainWindow : Window
     private CursorPreferences preferences = PreferencesStore.Load();
     private WindowsCursorSlot selectedSlot = WindowsCursorSlot.Arrow;
     private CancellationTokenSource? systemRequest;
+    private Task systemUpdate = Task.CompletedTask;
     private CancellationTokenSource? previewRequest;
     private bool wantsNaiwa = true;
     private bool ready;
@@ -352,12 +353,15 @@ public partial class MainWindow : Window
 
     private void RequestSystemUpdate(int delay = 0)
     {
+        if (closing)
+            return;
+
         systemRequest?.Cancel();
         var request = new CancellationTokenSource();
         systemRequest = request;
         RetryButton.Visibility = Visibility.Collapsed;
         SetStatus(wantsNaiwa ? "正在应用奶蛙光标…" : "正在恢复系统默认光标…");
-        _ = UpdateSystemAsync(wantsNaiwa, preferences, delay, request);
+        systemUpdate = UpdateSystemAsync(wantsNaiwa, preferences, delay, request);
     }
 
     private async Task UpdateSystemAsync(bool enable, CursorPreferences snapshot, int delay, CancellationTokenSource request)
@@ -415,14 +419,12 @@ public partial class MainWindow : Window
         IsEnabled = false;
         animationTimer.Stop();
         previewRequest?.Cancel();
-        systemRequest?.Cancel();
         PersistSettings();
 
-        // Once registry writes begin, let them finish before exiting.
-        await systemGate.WaitAsync();
-        systemGate.Release();
+        // Finish the latest update even if the slider debounce is still pending.
+        await systemUpdate;
         canClose = true;
-        // Defer a second Close if the gate completed during the first Closing event.
+        // Defer a second Close if the update completed during the first Closing event.
         _ = Dispatcher.InvokeAsync(Close);
     }
 }

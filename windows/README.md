@@ -1,8 +1,8 @@
 # Naiwa Pointer for Windows
 
-Native WPF cursor settings for Windows 11. The app applies Naiwa at startup and remembers the cursor size, global color, and per-cursor colors. **全部** sets the global color and retains individual overrides. **仅当前** changes the selected cursor. **系统默认** clears the 15 cursor paths and reloads the system defaults.
+Native WPF cursor settings for Windows 11. The app applies Naiwa at startup and remembers the cursor size, global color, and per-cursor colors. **全部** sets the global color and retains individual overrides. **仅当前** changes the selected cursor. **系统默认** clears the 15 cursor paths and resets the Windows cursor base size to 32 logical pixels.
 
-The renderer embeds the original Swift project's PNG sprites at build time. Each cursor uses the selected 32–96 px canvas size and its calibrated hotspot. Windows-specific roles reuse shared artwork. Help uses the alias sprite, App Starting uses the copy sprite, Pen uses the arrow, Move uses the open hand, and Up Arrow uses the upper tip of the vertical resize sprite.
+The renderer embeds the original Swift project's PNG sprites at build time. The slider sets the Windows cursor base size to 32–96 logical pixels. Cursor bitmaps and hotspots are rendered for the connected displays, up to the 256 px cursor file limit. Windows-specific roles reuse shared artwork. Help uses the alias sprite, App Starting uses the copy sprite, Pen uses the arrow, Move uses the open hand, and Up Arrow uses the upper tip of the vertical resize sprite.
 
 ## Build and test
 

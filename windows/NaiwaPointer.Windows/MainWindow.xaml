@@ -200,9 +200,10 @@
                                        Foreground="{DynamicResource MutedBrush}" />
                             <TextBlock Text="尺寸" FontWeight="SemiBold" Foreground="{DynamicResource MutedBrush}" />
                         </DockPanel>
-                        <Slider x:Name="SizeSlider" Minimum="32" Maximum="96" Value="54" SmallChange="1" LargeChange="8"
+                        <Slider x:Name="SizeSlider" Minimum="32" Maximum="96" SmallChange="1" LargeChange="8"
+                                IsSnapToTickEnabled="True" TickFrequency="1"
                                 IsMoveToPointEnabled="True" ValueChanged="CursorSizeSliderChanged"
-                                AutomationProperties.Name="光标尺寸（像素）" />
+                                AutomationProperties.Name="光标尺寸（逻辑像素）" />
                     </StackPanel>
                 </Grid>
             </Border>

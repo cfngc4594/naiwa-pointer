@@ -7,14 +7,16 @@ namespace NaiwaPointer.Windows.Core;
 
 public static class CursorBinaryEncoder
 {
+    internal const int MaximumDimension = 256;
+
     private const int CurPayloadOffset = 22;
     private const uint AF_ICON = 1;
 
     public static byte[] EncodeCur(Image<Rgba32> image, int hotX, int hotY)
     {
         ArgumentNullException.ThrowIfNull(image);
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(image.Width, 256);
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(image.Height, 256);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(image.Width, MaximumDimension);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(image.Height, MaximumDimension);
 
         using var buffer = new MemoryStream();
         using var writer = new BinaryWriter(buffer, Encoding.ASCII, leaveOpen: true);
@@ -22,8 +24,8 @@ public static class CursorBinaryEncoder
         writer.Write((ushort)2);
         writer.Write((ushort)1);
 
-        writer.Write((byte)(image.Width == 256 ? 0 : image.Width));
-        writer.Write((byte)(image.Height == 256 ? 0 : image.Height));
+        writer.Write((byte)(image.Width % MaximumDimension)); // A zero dimension encodes 256 pixels.
+        writer.Write((byte)(image.Height % MaximumDimension));
         writer.Write((byte)0); // No palette.
         writer.Write((byte)0);
         writer.Write((ushort)Math.Clamp(hotX, 0, image.Width - 1));
