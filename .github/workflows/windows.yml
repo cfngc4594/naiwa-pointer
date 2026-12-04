@@ -52,6 +52,9 @@ jobs:
           $published = @(Get-ChildItem -LiteralPath 'windows/artifacts/publish' -Recurse -File)
           Write-Host "Published files ($($published.Count)):"
           $published | ForEach-Object { Write-Host "  - $($_.Name) ($($_.Length) bytes)" }
+          if ($published.Count -ne 1 -or $published[0].Name -ne 'NaiwaPointer.exe') {
+            throw "Expected only NaiwaPointer.exe in publish output, found $($published.Count) file(s)"
+          }
           $dist = New-Item -ItemType Directory -Path 'windows/artifacts/dist' -Force
           $zip = Join-Path $dist.FullName 'NaiwaPointer-windows-x64.zip'
           Compress-Archive -Path 'windows/artifacts/publish/*' -DestinationPath $zip
