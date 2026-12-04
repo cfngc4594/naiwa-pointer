@@ -66,12 +66,21 @@ public partial class MainWindow : Window
         };
     }
 
+    private void MinimizeWindow(object sender, RoutedEventArgs e) => SystemCommands.MinimizeWindow(this);
+
+    private void CloseWindow(object sender, RoutedEventArgs e) => SystemCommands.CloseWindow(this);
+
     private void BuildGallery()
     {
         var style = (Style)FindResource("GalleryTile");
+        var imageStyle = (Style)FindResource("GalleryCursorImage");
         foreach (var definition in WindowsCursorSlots.All)
         {
-            var image = new Image { Width = 64, Height = 64 };
+            var image = new Image
+            {
+                Style = imageStyle,
+                RenderTransform = new ScaleTransform(1, 1)
+            };
             galleryImages.Add(definition.Slot, image);
             var label = new TextBlock
             {
