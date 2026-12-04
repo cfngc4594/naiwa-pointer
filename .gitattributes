@@ -1,2 +1,2 @@
-scripts/** linguist-detectable=false
-tests/release/** linguist-detectable=false
+scripts/** linguist-vendored
+tests/release/** linguist-vendored
