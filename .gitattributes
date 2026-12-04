@@ -1,0 +1,2 @@
+scripts/** linguist-detectable=false
+tests/release/** linguist-detectable=false
