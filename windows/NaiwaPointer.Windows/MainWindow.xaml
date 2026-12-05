@@ -2,7 +2,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="奶蛙光标 · Naiwa Pointer" Icon="NaiwaPointer.ico"
-        Width="790" Height="520" ResizeMode="CanMinimize"
+        Width="790" Height="496" ResizeMode="CanMinimize"
         WindowStartupLocation="CenterScreen" Language="zh-CN"
         FontFamily="Segoe UI, Microsoft YaHei UI" FontSize="13"
         Background="{DynamicResource WindowBrush}" Foreground="{DynamicResource TextBrush}"
@@ -64,15 +64,15 @@
         </Style>
         <Style x:Key="Segment" TargetType="RadioButton">
             <Setter Property="Foreground" Value="{DynamicResource MutedBrush}" />
-            <Setter Property="Padding" Value="12,5" />
+            <Setter Property="Padding" Value="10,3" />
             <Setter Property="Cursor" Value="Hand" />
             <Setter Property="FocusVisualStyle" Value="{x:Null}" />
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="RadioButton">
-                        <Border x:Name="SegmentSurface" Background="Transparent" CornerRadius="13"
+                        <Border x:Name="SegmentSurface" Background="Transparent" CornerRadius="11"
                                 BorderBrush="Transparent" BorderThickness="1" Padding="{TemplateBinding Padding}">
-                            <ContentPresenter RecognizesAccessKey="True" HorizontalAlignment="Center" />
+                            <ContentPresenter RecognizesAccessKey="True" HorizontalAlignment="Center" VerticalAlignment="Center" />
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
@@ -80,7 +80,6 @@
                             </Trigger>
                             <Trigger Property="IsChecked" Value="True">
                                 <Setter TargetName="SegmentSurface" Property="Background" Value="{DynamicResource SelectedBrush}" />
-                                <Setter TargetName="SegmentSurface" Property="BorderBrush" Value="{DynamicResource StrokeBrush}" />
                                 <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
                                 <Setter Property="FontWeight" Value="SemiBold" />
                             </Trigger>
@@ -186,27 +185,91 @@
             </Setter>
         </Style>
         <Style x:Key="Swatch" TargetType="RadioButton">
-            <Setter Property="Height" Value="32" />
+            <Setter Property="Height" Value="30" />
             <Setter Property="Cursor" Value="Hand" />
             <Setter Property="FocusVisualStyle" Value="{x:Null}" />
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="RadioButton">
                         <Grid Background="Transparent">
-                            <Ellipse x:Name="Ring" Width="25" Height="25" Stroke="Transparent" StrokeThickness="1.5" />
-                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            <Ellipse x:Name="Ring" Width="24" Height="24"
+                                     HorizontalAlignment="Center" VerticalAlignment="Center"
+                                     Stroke="Transparent" StrokeThickness="1.5" />
+                            <Ellipse x:Name="Dot" Width="18" Height="18"
+                                     HorizontalAlignment="Center" VerticalAlignment="Center"
+                                     Fill="{TemplateBinding Background}"
+                                     Stroke="{DynamicResource SwatchInnerStrokeBrush}" StrokeThickness="0.75" />
                         </Grid>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
                                 <Setter TargetName="Ring" Property="Fill" Value="{DynamicResource HoverBrush}" />
                             </Trigger>
                             <Trigger Property="IsChecked" Value="True">
-                                <Setter TargetName="Ring" Property="Stroke" Value="{DynamicResource TextBrush}" />
+                                <Setter TargetName="Ring" Property="Stroke" Value="{DynamicResource SwatchRingBrush}" />
+                                <Setter TargetName="Dot" Property="Width" Value="16" />
+                                <Setter TargetName="Dot" Property="Height" Value="16" />
                             </Trigger>
                             <Trigger Property="IsKeyboardFocused" Value="True">
                                 <Setter TargetName="Ring" Property="Stroke" Value="{DynamicResource AccentBrush}" />
                             </Trigger>
                         </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="MacSliderThumb" TargetType="Thumb">
+            <Setter Property="Width" Value="14" />
+            <Setter Property="Height" Value="14" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Thumb">
+                        <Ellipse x:Name="ThumbCircle" Width="14" Height="14"
+                                 Fill="{DynamicResource SliderThumbBrush}"
+                                 Stroke="{DynamicResource SliderThumbStrokeBrush}" StrokeThickness="1">
+                            <Ellipse.Effect>
+                                <DropShadowEffect BlurRadius="4" ShadowDepth="1" Direction="270"
+                                                  Opacity="0.22" Color="#000000" RenderingBias="Performance" />
+                            </Ellipse.Effect>
+                        </Ellipse>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="MacSlider" TargetType="Slider">
+            <Setter Property="Height" Value="18" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Slider">
+                        <Grid VerticalAlignment="Center">
+                            <Border Height="4" CornerRadius="2" VerticalAlignment="Center"
+                                    Background="{DynamicResource TrackBrush}" />
+                            <Track x:Name="PART_Track">
+                                <Track.DecreaseRepeatButton>
+                                    <RepeatButton Command="Slider.DecreaseLarge" Focusable="False">
+                                        <RepeatButton.Template>
+                                            <ControlTemplate TargetType="RepeatButton">
+                                                <Border Height="4" CornerRadius="2,0,0,2" VerticalAlignment="Center"
+                                                        Background="{DynamicResource MutedBrush}" Opacity="0.45" />
+                                            </ControlTemplate>
+                                        </RepeatButton.Template>
+                                    </RepeatButton>
+                                </Track.DecreaseRepeatButton>
+                                <Track.IncreaseRepeatButton>
+                                    <RepeatButton Command="Slider.IncreaseLarge" Focusable="False">
+                                        <RepeatButton.Template>
+                                            <ControlTemplate TargetType="RepeatButton">
+                                                <Border Height="4" Background="Transparent" />
+                                            </ControlTemplate>
+                                        </RepeatButton.Template>
+                                    </RepeatButton>
+                                </Track.IncreaseRepeatButton>
+                                <Track.Thumb>
+                                    <Thumb Style="{StaticResource MacSliderThumb}" />
+                                </Track.Thumb>
+                            </Track>
+                        </Grid>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
@@ -262,12 +325,12 @@
 
             <Border Grid.Column="2" VerticalAlignment="Center" Margin="0,0,12,0" Padding="2"
                     Background="{DynamicResource TrackBrush}" BorderBrush="{DynamicResource StrokeBrush}"
-                    BorderThickness="1" CornerRadius="14"
+                    BorderThickness="0.75" CornerRadius="13"
                     WindowChrome.IsHitTestVisibleInChrome="True">
                 <StackPanel Orientation="Horizontal">
-                    <RadioButton x:Name="SystemMode" Style="{StaticResource Segment}" Padding="11,4" FontSize="12"
+                    <RadioButton x:Name="SystemMode" Style="{StaticResource Segment}" Padding="10,3" FontSize="11.5"
                                  GroupName="CursorMode" Content="系统默认" Checked="ModeChanged" />
-                    <RadioButton x:Name="NaiwaMode" Style="{StaticResource Segment}" Padding="11,4" FontSize="12"
+                    <RadioButton x:Name="NaiwaMode" Style="{StaticResource Segment}" Padding="10,3" FontSize="11.5"
                                  GroupName="CursorMode" Content="奶蛙光标" IsChecked="True" Checked="ModeChanged" />
                 </StackPanel>
             </Border>
@@ -296,16 +359,7 @@
             </StackPanel>
         </Grid>
 
-        <DockPanel Margin="16,4,16,12">
-            <DockPanel DockPanel.Dock="Bottom" Margin="2,8,4,0" MinHeight="19" LastChildFill="True">
-                <Button x:Name="RetryButton" DockPanel.Dock="Right" Content="重试" Style="{StaticResource TextLink}"
-                        Visibility="Collapsed" Click="RetrySystemUpdate" />
-                <TextBlock x:Name="StatusText" VerticalAlignment="Center" FontSize="12"
-                           TextTrimming="CharacterEllipsis" Foreground="{DynamicResource MutedBrush}"
-                           AutomationProperties.LiveSetting="Polite" />
-            </DockPanel>
-
-            <Grid>
+        <Grid Margin="16,4,16,12">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="232" />
                 <ColumnDefinition Width="12" />
@@ -324,18 +378,18 @@
                     </Grid.RowDefinitions>
 
                     <StackPanel Orientation="Horizontal" Grid.Row="0">
-                        <Border x:Name="SelectedPreviewTile" Width="54" Height="54" CornerRadius="12"
+                        <Border x:Name="SelectedPreviewTile" Width="50" Height="50" CornerRadius="12"
                                 Background="{DynamicResource TrackBrush}">
-                            <Image x:Name="SelectedPreview" Width="45" Height="45">
+                            <Image x:Name="SelectedPreview" Width="40" Height="40">
                                 <Image.Effect>
                                     <DropShadowEffect BlurRadius="5" ShadowDepth="2" Direction="270"
                                                       Opacity="0.18" Color="#000000" RenderingBias="Performance" />
                                 </Image.Effect>
                             </Image>
                         </Border>
-                        <StackPanel VerticalAlignment="Center" Margin="11,0,0,0">
-                            <TextBlock x:Name="SelectedTitle" FontSize="15" FontWeight="SemiBold" />
-                            <TextBlock x:Name="SelectedColor" Margin="0,3,0,0" FontSize="12"
+                        <StackPanel VerticalAlignment="Center" Margin="12,0,0,0">
+                            <TextBlock x:Name="SelectedTitle" FontSize="14" FontWeight="SemiBold" />
+                            <TextBlock x:Name="SelectedColor" Margin="0,3,0,0" FontSize="11.5"
                                        Foreground="{DynamicResource MutedBrush}" />
                         </StackPanel>
                     </StackPanel>
@@ -370,7 +424,8 @@
                                        Foreground="{DynamicResource MutedBrush}" />
                             <TextBlock Text="尺寸" FontWeight="SemiBold" Foreground="{DynamicResource MutedBrush}" />
                         </DockPanel>
-                        <Slider x:Name="SizeSlider" Minimum="32" Maximum="96" SmallChange="1" LargeChange="8"
+                        <Slider x:Name="SizeSlider" Style="{StaticResource MacSlider}" Minimum="32" Maximum="96"
+                                SmallChange="1" LargeChange="8"
                                 IsSnapToTickEnabled="True" TickFrequency="1"
                                 IsMoveToPointEnabled="True" ValueChanged="CursorSizeSliderChanged"
                                 AutomationProperties.Name="光标尺寸（逻辑像素）" />
@@ -380,7 +435,6 @@
 
             <UniformGrid x:Name="Gallery" Grid.Column="2" Columns="4" Rows="4"
                          KeyboardNavigation.DirectionalNavigation="Cycle" />
-            </Grid>
-        </DockPanel>
+        </Grid>
     </DockPanel>
 </Window>

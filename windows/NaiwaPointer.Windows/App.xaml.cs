@@ -56,7 +56,11 @@ public partial class App : Application
         SetBrush("MutedBrush", "#52606F", "#ACB9C5", SystemColors.WindowTextColor);
         SetBrush("HoverBrush", "#E8EDF4", "#303842", SystemColors.ControlColor);
         SetBrush("SelectedBrush", "#FFFFFF", "#353F48", SystemColors.WindowColor);
-        SetBrush("SelectionStrokeBrush", "#A5BCC7", "#61828F", SystemColors.HighlightColor);
+        SetBrush("SelectionStrokeBrush", "#D0D5DD", "#454C54", SystemColors.HighlightColor);
+        SetBrush("SwatchRingBrush", "#333333", "#E0E4E8", SystemColors.WindowTextColor);
+        SetBrush("SwatchInnerStrokeBrush", "#59FFFFFF", "#3DFFFFFF", SystemColors.WindowTextColor);
+        SetBrush("SliderThumbBrush", "#FFFFFF", "#EAECEF", SystemColors.ControlColor);
+        SetBrush("SliderThumbStrokeBrush", "#C5CCD6", "#565E68", SystemColors.WindowTextColor);
         SetBrush("AccentBrush", "#24616C", "#92D6DD", SystemColors.HotTrackColor);
         SetBrush("ErrorBrush", "#962D30", "#FFAAAA", SystemColors.WindowTextColor);
 

@@ -3,7 +3,6 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Windows;
 using System.Windows.Automation;
-using System.Windows.Automation.Peers;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -119,14 +118,7 @@ public partial class MainWindow : Window
                 GroupName = "Palette",
                 Style = style,
                 ToolTip = definition.Title,
-                Content = new Ellipse
-                {
-                    Width = 20,
-                    Height = 20,
-                    Fill = SwatchBrush(preset),
-                    Stroke = new SolidColorBrush(Color.FromArgb(80, 35, 45, 50)),
-                    StrokeThickness = 0.75
-                }
+                Background = SwatchBrush(preset)
             };
             AutomationProperties.SetName(swatch, definition.Title);
             swatch.Checked += (_, _) => SelectColor(preset);
@@ -293,7 +285,7 @@ public partial class MainWindow : Window
         }
         catch (Exception error) when (error is System.IO.IOException or UnauthorizedAccessException)
         {
-            SetStatus("无法保存配色或尺寸", true, error.Message);
+            Debug.WriteLine($"无法保存配色或尺寸: {error.Message}");
         }
     }
 
@@ -327,7 +319,7 @@ public partial class MainWindow : Window
         catch (Exception error)
         {
             if (!request.IsCancellationRequested)
-                SetStatus("无法载入预览", true, error.Message);
+                Debug.WriteLine($"无法载入预览: {error.Message}");
         }
         finally
         {
@@ -358,8 +350,6 @@ public partial class MainWindow : Window
         RequestSystemUpdate();
     }
 
-    private void RetrySystemUpdate(object sender, RoutedEventArgs e) => RequestSystemUpdate();
-
     private void RequestSystemUpdate(int delay = 0)
     {
         if (closing)
@@ -368,8 +358,6 @@ public partial class MainWindow : Window
         systemRequest?.Cancel();
         var request = new CancellationTokenSource();
         systemRequest = request;
-        RetryButton.Visibility = Visibility.Collapsed;
-        SetStatus(wantsNaiwa ? "正在应用奶蛙光标…" : "正在恢复系统默认光标…");
         systemUpdate = UpdateSystemAsync(wantsNaiwa, preferences, delay, request);
     }
 
@@ -387,17 +375,12 @@ public partial class MainWindow : Window
             {
                 systemGate.Release();
             }
-            if (ReferenceEquals(systemRequest, request) && !closing)
-                SetStatus(enable ? "奶蛙光标已应用" : "已恢复系统默认光标");
         }
         catch (OperationCanceledException) when (request.IsCancellationRequested) { }
         catch (Exception error)
         {
             if (ReferenceEquals(systemRequest, request) && !closing)
-            {
-                SetStatus(enable ? "应用光标失败" : "恢复系统默认光标失败", true, error.Message);
-                RetryButton.Visibility = Visibility.Visible;
-            }
+                Debug.WriteLine($"{(enable ? "应用光标失败" : "恢复系统默认光标失败")}: {error.Message}");
         }
         finally
         {
@@ -405,14 +388,6 @@ public partial class MainWindow : Window
                 systemRequest = null;
             request.Dispose();
         }
-    }
-
-    private void SetStatus(string text, bool error = false, string? details = null)
-    {
-        StatusText.Text = text;
-        StatusText.ToolTip = details;
-        StatusText.SetResourceReference(TextBlock.ForegroundProperty, error ? "ErrorBrush" : "MutedBrush");
-        UIElementAutomationPeer.FromElement(StatusText)?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
     }
 
     protected override async void OnClosing(CancelEventArgs e)
